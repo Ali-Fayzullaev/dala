@@ -1,4 +1,4 @@
-import { Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh } from 'three'
+import { Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type IUniform } from 'three'
 import type { Real } from './kit'
 
 /** Кадр лошади: ширина 3.1 м, пропорция 5 к 4, копыта у нижнего края. */
@@ -25,6 +25,10 @@ type Options = {
   /** Путь влево замкнут за краями кадра. */
   way: { from: number; length: number; shift: number }
   dust?: number
+  /** Брызги: табун идёт по мелкой воде. */
+  spray?: boolean
+  /** Свои часы вместо общего времени. */
+  clock?: IUniform<number>
   /** Яркость прибавлена при упаковке, чтобы тёмная шерсть не потеряла ступени. */
   gain?: number
 }
@@ -65,14 +69,15 @@ export function createHerd(kit: Real, o: Options) {
   }
   const f = (v: number) => v.toFixed(3)
   // скорость равна длине шага, делённой на его время: копыто в опоре стоит на месте. Строй держит общая скорость
-  const MOVE = /* glsl */ `attribute vec4 aAt, aKind; attribute vec2 aStep; varying vec3 vW; varying vec2 vU; varying vec4 vF;
+  const MOVE = /* glsl */ `uniform float uClock; attribute vec4 aAt, aKind; attribute vec2 aStep; varying vec3 vW; varying vec2 vU; varying vec4 vF;
     const float SPEED = ${f(GAIT[list.find((h) => h.gait !== 'stand')?.gait ?? 'side'][2] / GAIT[list.find((h) => h.gait !== 'stand')?.gait ?? 'side'][3])};
     float moving(){ return step(.5, aKind.y); }
-    float walkX(){ return mix(aAt.x, ${f(o.way.from)} - mod(uTime*SPEED + ${f(o.way.shift)} - aAt.x, ${f(o.way.length)}), moving()); }`
+    float walkX(){ return mix(aAt.x, ${f(o.way.from)} - mod(uClock*SPEED + ${f(o.way.shift)} - aAt.x, ${f(o.way.length)}), moving()); }`
+  const clock = o.clock ?? kit.shared.uTime
   const horses = kit.make(
     /* glsl */ `${MOVE}
     void main(){
-      float x = walkX(), beat = uTime*SPEED/max(aStep.x*aAt.z, .1);
+      float x = walkX(), beat = uClock*SPEED/max(aStep.x*aAt.z, .1);
       float k = mix(aAt.w, floor(fract(beat + aAt.w)*aKind.y), moving());
       vec3 p = vec3(x + (position.x - .5)*${f(W)}*aAt.z, ground(vec2(x, aAt.y)) + (position.y*${f(H)} + ${f(LOW)})*aAt.z, aAt.y);
       vW = p; vU = vec2(position.x, 1. - position.y); vF = vec4(aKind.x + k, aKind.z, aKind.w, 0.);
@@ -93,7 +98,7 @@ export function createHerd(kit: Real, o: Options) {
       vec3 c = coat(A, vF.y)*uAmb*.85 + uLight*vis*(coat(s*.45, min(vF.y, 0.))*mix(1., 1.6, grey) + rim*vec3(.62,.44,.26)*.55)*(.15 + .85*back)*smoothstep(-.1, .4, 1. - vU.y);
       gl_FragColor = vec4(air(c, vW, .8)*a.a, a.a);
     }`,
-    { uA: { value: kit.pics[`${o.atlas}-a`]! }, uS: { value: kit.pics[`${o.atlas}-s0`]! } },
+    { uA: { value: kit.pics[`${o.atlas}-a`]! }, uS: { value: kit.pics[`${o.atlas}-s0`]! }, uClock: clock },
   )
   const meshes = [new Mesh(geometry(), horses)]
   if (o.dust) {
@@ -118,8 +123,45 @@ export function createHerd(kit: Real, o: Options) {
         a = min(a, .85);
         gl_FragColor = vec4(c*a, a);
       }`,
+      { uClock: clock },
     )
     meshes.push(new Mesh(geometry(), dust))
+  }
+  if (o.spray) {
+    const spray = kit.make(
+      /* glsl */ `${MOVE}
+      void main(){
+        float x = walkX() + .35;
+        vec3 p = vec3(x + (position.x - .42)*4.4*aAt.z, -.03 + position.y*1.7*aAt.z, aAt.y + .3);
+        vW = p; vU = position.xy; vF = vec4(aKind.w*40., uClock*SPEED/max(aStep.x*aAt.z, .1) + aAt.w, x, aAt.z);
+        gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.);
+      }`,
+      /* glsl */ `varying vec3 vW; varying vec2 vU; varying vec4 vF;
+      /* капли летят по дугам от каждого удара копыт */
+      void main(){
+        vec2 q = vec2((vU.x - .42)*4.4, vU.y*1.7); float beads = 0., fog = 0.;
+        for(int j=0;j<3;j++){
+          float beat = vF.y*2. + float(j)*.37, id = floor(beat) + float(j)*17. + vF.x, t = fract(beat)*.62;
+          vec2 o = vec2(mix(-1., .9, h21(vec2(id, 3.))) + t*1.9, 0.);
+          for(int i=0;i<12;i++){
+            float n = float(i); vec2 r = vec2(h21(vec2(id, n)), h21(vec2(n, id + 7.)));
+            vec2 v = vec2(mix(-2.1, 1.3, r.x), mix(1.4, 5.0, r.y*r.y)), c = o + v*t - vec2(0., 4.9*t*t), d = q - c;
+            /* капля вытянута по скорости */
+            vec2 w = normalize(v - vec2(0., 9.8*t)); d = vec2(dot(d, w)*.38, dot(d, vec2(-w.y, w.x)));
+            float s = mix(.007, .026, r.x*r.y);
+            beads += exp(-dot(d, d)/(s*s))*step(0., c.y)*(1. - t*1.1);
+          }
+          vec2 m = (q - o - vec2(-.2, .18 + t*.9))/vec2(.55 + t*.9, .26 + t*.8);
+          fog += exp(-dot(m, m)*1.7)*(1. - t/.62)*fbm(q*3.4 + id - vec2(0., t*3.));
+        }
+        vec3 v = normalize(vW - cameraPosition); float back = pow(max(dot(v, uSun), 0.), 6.);
+        float a = min(fog*.62*smoothstep(0., .12, vU.y + .06) + beads*.8, .92);
+        vec3 c = vec3(.85)*(uAmb*.8 + uLight*(.12 + .85*back)*(1. + 1.6*min(beads, 1.)));
+        gl_FragColor = vec4(c*a, a);
+      }`,
+      { uClock: clock },
+    )
+    meshes.push(new Mesh(geometry(), spray))
   }
   meshes.forEach((m) => (m.frustumCulled = false))
   return meshes

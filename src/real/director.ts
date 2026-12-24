@@ -1,20 +1,28 @@
 import { BlendFunction, BloomEffect, EffectComposer, EffectPass, RenderPass } from 'postprocessing'
-import { HalfFloatType, Vector2, type PerspectiveCamera, type WebGLRenderer } from 'three'
-import { clamp01, CROSS, day, replay } from '@/scene/progress'
+import { HalfFloatType, Vector2, Vector3, type PerspectiveCamera, type WebGLRenderer } from 'three'
+import { clamp01, CROSS, day, replay, step } from '@/scene/progress'
 import { loadPictures } from './assets'
 import { CurtainEffect } from './curtain'
 import { createDawn } from './dawn'
 import { GateEffect } from './gate'
-import { createLake } from './lake'
+import { createLake, SUN_AZ } from './lake'
 import { FilmEffect } from './lens'
 import { mark } from './load'
+import { createMorning } from './morning'
 import { createNight } from './night'
+import { createNoon } from './noon'
 import { warm, type Shot } from './shot'
+import { WingEffect } from './wing'
 
 export type Director = Awaited<ReturnType<typeof createDirector>>
 /** Где рассвет уходит в траву: середина перехода и его полуширина. */
 export const DAWN_END = 0.15
 const HALF = 0.017
+const RAD = Math.PI / 180
+/** Крыло закрыло кадр: утро сменяется днём. */
+export const NOON = 0.279
+/** Свет солнца залил кадр: день сменяется закатом. */
+export const DUSK = 0.45
 
 /** Режиссёр: одна плёнка на весь день, сцены сменяются в местах, закрытых травой, крылом, светом или водой. */
 export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamera, phone: boolean) {
@@ -29,11 +37,18 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
   composer.addPass(view)
   // шанырак и трава отдельным проходом: свечение должно видеть их, а не сцену за ними
   const hatch = new EffectPass(camera, gate, curtain)
+  // крыло беркута: свой проход, чтобы не платить за него весь день
+  const wing = new WingEffect()
+  const veil = new EffectPass(camera, wing)
   composer.addPass(hatch)
+  composer.addPass(veil)
+  veil.enabled = false
   composer.addPass(new EffectPass(camera, bloom, film))
   /** Остальной день: каждая сцена знает своё место и догружается по порядку. */
   const rest: { from: number; to: number; make: () => Promise<Shot>; shot?: Shot }[] = [
-    { from: 0.45, to: CROSS, make: () => createLake(camera, phone) },
+    { from: DAWN_END, to: NOON, make: () => createMorning(camera, phone) },
+    { from: NOON, to: DUSK, make: () => createNoon(camera, phone) },
+    { from: DUSK, to: CROSS, make: () => createLake(camera, phone) },
     { from: CROSS, to: 1.01, make: () => createNight(camera, phone) },
   ]
   const shots: Shot[] = [dawn]
@@ -44,6 +59,21 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
   let intro = 1
   let rush = false
   let held = false
+
+  /** День тонет в свете и из него же выходит вечернее солнце. */
+  const ray = new Vector3()
+  const dazzle = (p: number) => {
+    const before = p < DUSK
+    const k = before ? step(0.434, DUSK, p) : 1 - step(DUSK, 0.476, p)
+    if (k <= 0) return film.flood(0.5, 0.5, 0, 1)
+    if (before) ray.set(-0.55 + 0.5 * k, 0.9, 0)
+    else {
+      ray.set(Math.sin(SUN_AZ * RAD) * 0.99, 0.14, -Math.cos(SUN_AZ * RAD)).add(camera.position).project(camera)
+      ray.x = ray.x * 0.5 + 0.5
+      ray.y = ray.y * 0.5 + 0.5
+    }
+    film.flood(ray.x, ray.y, 26 * k ** 2.4, 3.2 - 2.9 * k)
+  }
 
   const aim = (shot: Shot, time: number, dt: number) => {
     if (view.mainScene !== shot.scene) view.mainScene = shot.scene
@@ -77,6 +107,7 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
     async more(alive: () => boolean) {
       for (const it of rest) {
         const shot = await it.make()
+        if (it.to === NOON) wing.pictures = await loadPictures({ 'wing-a': 0.1, 'wing-s0': 0.02 }, phone)
         if (!alive()) return shot.dispose()
         shot.resize?.(...size)
         shot.setLevel?.(level)
@@ -105,11 +136,15 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
     /** Рисует кадр сам или отвечает false: пора прежней сцене. */
     render(time: number, dt: number) {
       if (replay.on) return false
-      if (day.p > DAWN_END) {
+      if (day.p >= DAWN_END) {
         const shot = rest.find((x) => day.p >= x.from && day.p < x.to)?.shot
         if (!shot) return false
-        hatch.enabled = false
+        const grass = clamp01((day.p - DAWN_END + HALF) / (2 * HALF))
+        curtain.set(grass, time)
+        hatch.enabled = grass < 1
         aim(shot, time, dt)
+        veil.enabled = wing.set(day.p, camera)
+        dazzle(day.p)
         shot.before?.(gl)
         composer.render(dt)
         return true
@@ -121,6 +156,8 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
       const k = clamp01((day.p - DAWN_END + HALF) / (2 * HALF))
       curtain.set(k, time)
       hatch.enabled = intro < 1 || k > 0
+      veil.enabled = false
+      dazzle(0)
       aim(dawn, time, dt)
       composer.render(dt)
       return true

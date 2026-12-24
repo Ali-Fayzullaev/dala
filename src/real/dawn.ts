@@ -51,7 +51,7 @@ export async function createDawn(camera: PerspectiveCamera, phone: boolean): Pro
     scene.add(o)
   }
   put(createBackdrop(kit), -10)
-  put(createLand(kit), -5)
+  put(createLand(kit, groundAt), -5)
   const meadow = await createMeadow(kit, phone ? 0.45 : 1, PLAN)
   scene.add(...meadow.layers)
   const letters = createLetters(kit)

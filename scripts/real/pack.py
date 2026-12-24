@@ -75,4 +75,18 @@ def ridge(name, a, suns, dist, out):
     if d.shape != a.shape: d = resize(d, a.shape[1], a.shape[0])
     D = d[..., :3] / np.maximum(d[..., 3:], 1e-3); dd = split(np.dstack([D * d[..., 3:], d[..., 3:]]), a)[0][..., 0]; R.append(np.log(np.clip(dd, 300, 60000) / 300) / np.log(200)); save(Image.fromarray(q8(np.vstack(R)), 'L').resize((w, h * 3), Image.LANCZOS), out + '-s0', 84)
     if name: save(Image.fromarray(np.dstack([q8(srgb(A)), q8(al)]), 'RGBA').resize((w, h), Image.LANCZOS), name + '-a', 84)
-if 'ridges' in what: ridge('', 'O_sky', ['O_mor', 'O_day'], 'O_dist', 'noon'); ridge('peaks', 'L_sky', ['L_sun1'], 'L_dist', 'peaks')
+if 'ridges' in what: ridge('', 'O_sky', ['O_mor', 'O_day'], 'O_dist', 'noon')
+if 'eagle' in what:
+    atlas([f'{i:02d}' for i in range(26)], 'eagle', 6, 320, 320, 'eagle', 74, 74, 2.)
+    pair(*[np.clip(resize(load(f'{SRC}/eagle/26_{t}.exr'), 1000, 2450), 0, None) for t in 'as'], 'wing', 74, 70, 2.)
+if 'hare' in what: atlas([f'{i:02d}' for i in range(24)], 'hare', 4, 576, 325, 'hare', 74, 74, 2.)
+def lit(f, amb, sun, wa=.2):
+    """Свет сведён заранее: цвет готовый, тень на земле ушла в прозрачность."""
+    a, s = np.clip(load(f + '_a.exr'), 0, None), np.clip(load(f + '_s.exr'), 0, None); C = a[..., :3] * amb + s[..., :3] * sun; al = 1 - ((1 - np.clip(a[..., 3], 0, 1)) * wa + (1 - np.clip(s[..., 3], 0, 1)) * (1 - wa)); return np.dstack([C, al])
+def one(L, name, q, gain, small=.5): A, _, al = split(L, L); save(Image.fromarray(np.dstack([q8(srgb(A / gain)), q8(al)]), 'RGBA'), name, q, 88, small)
+if 'build' in what:
+    amb, sun = np.array([1.15, 1.25, 1.5]), np.array([8., 7.1, 5.6]); W, H, n = 800, 332, 48; T = np.zeros((H * 8, W * 6, 4), np.float32)
+    for k in range(n): T[k // 6 * H:(k // 6 + 1) * H, k % 6 * W:(k % 6 + 1) * W] = resize(lit(f'{SRC}/build/{k:02d}', amb, sun), W, H)
+    print('ярче всего', np.percentile(T[..., :3], 99.9)); one(np.clip(T, 0, None), 'build', 70, 6.)
+if 'cow' in what:
+    amb, sun = np.array([1.15, 1.25, 1.5]), np.array([8., 7.1, 5.6]); one(np.hstack([resize(lit(f'{SRC}/cow/{k}', amb, sun), 512, 304) for k in (0, 1)]), 'cow', 78, 6.)

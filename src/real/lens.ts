@@ -1,5 +1,5 @@
 import { Effect } from 'postprocessing'
-import { ShaderChunk, Uniform } from 'three'
+import { ShaderChunk, Uniform, Vector4 } from 'three'
 
 // AgX из three: светлое уходит в белый мягко, как на плёнке
 const AGX = ShaderChunk.tonemapping_pars_fragment
@@ -12,7 +12,7 @@ export class FilmEffect extends Effect {
     super(
       'Film',
       /* glsl */ `
-      uniform float exposure, hush;
+      uniform float exposure, hush; uniform vec4 flood;
       ${AGX}
       float fg(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
       float grain(vec2 p){ vec2 i = floor(p), f = fract(p); return mix(mix(fg(i), fg(i+vec2(1,0)), f.x), mix(fg(i+vec2(0,1)), fg(i+vec2(1,1)), f.x), f.y); }
@@ -22,6 +22,8 @@ export class FilmEffect extends Effect {
         /* пока видна первая фраза, ближняя трава под ней в тени облака */
         float under = (1. - smoothstep(.20, .42, uv.y))*(aspect < 1. ? 1. : 1. - smoothstep(.42, .72, uv.x));
         c *= 1. - .62*hush*under;
+        /* солнце бьёт в объектив: свет растекается от него по кадру */
+        if(flood.z > 0.){ float r = length((uv - flood.xy)*vec2(aspect, 1.)); c = c*(1. + flood.z*.35) + vec3(1.,.80,.54)*flood.z*(exp(-r*flood.w) + .12*flood.z*.1); }
         c = AgXToneMapping(c);
         vec3 s = pow(max(c, 0.), vec3(1./2.2));
         /* печать: чуть плотнее тени, цвет вернуть после AgX */
@@ -38,11 +40,16 @@ export class FilmEffect extends Effect {
       { uniforms: new Map<string, Uniform>([
         ['exposure', new Uniform(1)],
         ['hush', new Uniform(1)],
+        ['flood', new Uniform(new Vector4(0.5, 0.5, 0, 1))],
       ]) },
     )
   }
   set hush(v: number) {
     this.uniforms.get('hush')!.value = v
+  }
+  /** Засветка: место на экране, сила, спад. */
+  flood(x: number, y: number, power: number, fall: number) {
+    this.uniforms.get('flood')!.value.set(x, y, power, fall)
   }
   set exposure(v: number) {
     this.uniforms.get('exposure')!.value = v

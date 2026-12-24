@@ -1,26 +1,46 @@
 import { Mesh, Scene, Vector2, Vector3, type PerspectiveCamera } from 'three'
-import { clamp01, CROSS, curve, lerp, step } from '@/scene/progress'
+import { chosen, clamp01, CROSS, curve, lerp, step } from '@/scene/progress'
 import { loadData, loadPictures } from './assets'
+import { createCamp } from './camp'
+import { createHerd, type Horse } from './herd'
 import { createReal } from './kit'
 import { createRig } from './rig'
 import type { Shot } from './shot'
 import { createStars, createVista, vistaUniforms } from './vista'
+import { createMeadow, type Plan } from './meadow'
+import { SHORE, shoreAt } from './shore'
 import { createWater } from './water'
 
 const RAD = Math.PI / 180
-export const LAKE_FILES = { 'sky-sun': 0.05, 'mnt-a': 0.18, 'mnt-s0': 0.06, milky: 0.15 }
+export const LAKE_FILES = { 'sky-sun': 0.05, 'mnt-a': 0.18, 'mnt-s0': 0.06, milky: 0.15, 'grass-a': 1.1, 'grass-s0': 0.3, ground: 0.5, 'yurts-a': 0.1, 'yurts-s0': 0.02 }
 export const SUN_AZ = 13
 /** Хребет рассвета, увиденный с другой стороны долины: зеркально и чуть повёрнут. */
 export const TURN = new Vector2(-1, 0)
 /** Воздух ночи: им же подсвечены горы и вода. */
 export const DEEP = new Vector3(0.016, 0.026, 0.052)
 const KEYS = [
-  [0.45, -4, 2.6, -396, 13, 3.4, 46],
-  [0.5, -2.5, 2.4, -400, 10, 2, 46],
-  [0.56, 1.5, 1.9, -408, 8, 1.4, 44],
-  [0.605, 3, 1.5, -415, 8, 1, 44],
+  [0.45, -3, 2.5, -398, 15, 2.6, 38],
+  [0.5, -1.6, 2.3, -401.5, 14, 1.6, 37],
+  [0.56, 1.4, 1.9, -409, 11, 1.2, 38],
+  [0.605, 3, 1.5, -415, 8, 0.6, 42],
   [CROSS, 3, 0.14, -424, 8, -29, 46],
 ]
+/** Камыш и трава на ближнем берегу: рамка первого кадра. */
+const REEDS: Plan = {
+  ground: shoreAt,
+  belts: [
+    [-396, -407, 16, 0.02, 1.05],
+    [-404, -408.4, 14, 0, 1.45],
+  ],
+  half: (z) => 9 + (-396 - z) * 1.1,
+  cuts: [-405],
+  near: 0,
+  stipa: 0.5,
+  bare: (x, z) => shoreAt(x, z) < -0.3 || Math.abs(x + 1.4 - (z + 402) * -0.28) < 0.7 + Math.max(0, -z - 402) * 0.5,
+}
+const SHOAL_Z = -431
+const run = (x: number, dz: number, size: number, coat: number, phase: number): Horse => ({ x, z: SHOAL_Z + dz, size, coat, gait: 'canter', phase })
+const HERD: Horse[] = [run(0, 0, 1.04, 1, 0.1), run(2.7, -1.3, 1, 0, 0.52), run(4.6, 0.7, 0.97, 2, 0.8), run(7.4, -0.5, 1.05, 0, 0.3), run(8.8, 1.2, 0.72, 2, 0.05), run(10.8, -1.7, 1, 4, 0.66), run(13, 0.3, 1.02, 3, 0.4), run(15.6, -0.9, 0.98, 1, 0.9), run(19.4, 0.5, 1.03, 0, 0.22), run(21.6, -1.1, 0.95, 2, 0.58)]
 const mix3 = (a: readonly number[], b: readonly number[], k: number) => a.map((v, i) => lerp(v, b[i]!, k)) as [number, number, number]
 
 /** Узкий экран: кадр выше, у воды смотрим круче. Одинаково по обе стороны воды. */
@@ -32,8 +52,8 @@ export const tallTune = (cam: PerspectiveCamera, p: number) => (tilt: number, fo
 
 /** Закат над озером. К середине дня камера ныряет к воде, и отражение становится ночным небом. */
 export async function createLake(camera: PerspectiveCamera, phone: boolean): Promise<Shot> {
-  const [pics, stars] = await Promise.all([loadPictures(LAKE_FILES, phone), loadData('stars.bin')])
-  const kit = createReal({ ...pics, sky: pics['sky-sun'] }, { ground: 'float ground(vec2 q){ return 0.; }', shade: 'float sunAt(vec3 p){ return 1.; }' })
+  const [pics, stars] = await Promise.all([loadPictures({ ...LAKE_FILES, 'gallop-a': 0.29, 'gallop-s0': 0.07 }, phone), loadData('stars.bin')])
+  const kit = createReal({ ...pics, sky: pics['sky-sun'] }, { ground: SHORE, shade: 'float sunAt(vec3 p){ return 1.; }' })
   const scene = new Scene()
   const look = { ridge: 'mnt', shade: 'mnt', row: { value: 0 }, turn: TURN, dim: { value: new Vector3(0.55, 1, 0.3) } }
   const deep = { value: DEEP }
@@ -42,11 +62,24 @@ export async function createLake(camera: PerspectiveCamera, phone: boolean): Pro
   scene.add(water.mesh)
   const under = await createStars(kit, stars, look, -1)
   scene.add(under.mesh)
+  const camp = await createCamp(kit, phone)
+  scene.add(...camp.meshes)
+  const reeds = await createMeadow(kit, phone ? 0.5 : 1, REEDS)
+  reeds.layers.forEach((m, i) => (m.renderOrder = 400 + i * 10))
+  scene.add(...reeds.layers)
+  const clock = { value: 0 }
+  const herd = createHerd(kit, { atlas: 'gallop', cols: 5, rows: 4, list: HERD, way: { from: 34, length: 400, shift: 0 }, spray: true, clock })
+  herd.forEach((m, i) => {
+    m.renderOrder = 300 + i
+    m.layers.enable(1)
+    scene.add(m)
+  })
+  let chase = 0
   const rig = createRig(KEYS, { still: (p) => Math.min(1, Math.abs(p - CROSS) / 0.03) })
   scene.updateMatrixWorld(true)
   return {
     scene,
-    aim(p, time) {
+    aim(p, time, dt) {
       rig(camera, p, time, tallTune(camera, p))
       const s = kit.shared
       const el = curve([0.45, 0.6, 0.65], [8.2, 4.9, 4.3], p)
@@ -57,6 +90,13 @@ export async function createLake(camera: PerspectiveCamera, phone: boolean): Pro
       s.uAmb.value.set(...mix3([0.62, 0.58, 0.72], [0.34, 0.3, 0.44], k))
       s.uLight.value.set(...mix3([6, 3.4, 1.6], [5.2, 2, 0.7], k))
       s.uMist.value = 0.7
+      // табун вступает, когда камера выходит на воду, и дальше бежит своим ходом
+      chase = p > 0.535 ? chase + dt : p < 0.5 ? 0 : chase > 0 ? chase + dt : 0
+      clock.value = chase
+      herd.forEach((m) => (m.visible = chase > 0 && p < 0.634))
+      reeds.cull(camera.position.z)
+      reeds.touch(camera, dt)
+      camp.update(chosen.i, 0.55 + 0.45 * k)
       // отражение гаснет до ночи раньше, чем камера коснётся воды
       water.night.value = step(0.618, 0.642, p)
       water.calm.value = 1 - step(0.612, 0.646, p)
@@ -70,6 +110,8 @@ export async function createLake(camera: PerspectiveCamera, phone: boolean): Pro
     },
     dispose() {
       water.dispose()
+      reeds.dispose()
+      camp.dispose()
       scene.children.forEach((o) => o instanceof Mesh && o.geometry.dispose())
       kit.dispose()
     },

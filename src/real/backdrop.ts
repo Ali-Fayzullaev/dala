@@ -44,7 +44,7 @@ export function createBackdrop(kit: Real) {
 }
 
 /** Земля под травой: фототекстура, дальше цвет переходит в сплошную траву. */
-export function createLand(kit: Real) {
+export function createLand(kit: Real, groundAt: (x: number, z: number) => number) {
   const xs: number[] = []
   for (let x = 0, d = 0.5; x < 420; x += d, d *= 1.04) {
     if (x) xs.unshift(-x)
