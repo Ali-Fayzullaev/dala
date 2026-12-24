@@ -6,8 +6,6 @@ import type { PerspectiveCamera } from 'three'
 import { createDirector, type Director } from '@/real/director'
 import { load, mark } from '@/real/load'
 import { createPacer } from '@/scene/pacer'
-import type { Stage } from '@/scene/stage'
-import type { World } from '@/scene/world'
 
 type Props = { onOpen: () => void; onFail: () => void }
 /** Плотность пикселей для каждого уровня качества. */
@@ -19,11 +17,10 @@ const note = (el: HTMLElement, name: string, value: string) => void (el.dataset[
 function Scene({ onOpen, onFail }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const gl = useThree((s) => s.gl)
-  const scene = useThree((s) => s.scene)
   const size = useThree((s) => s.size)
   const dpr = useThree((s) => s.viewport.dpr)
   const setDpr = useThree((s) => s.setDpr)
-  const live = useRef<{ film: Director; old?: { world: World; stage: Stage }; pace: (dt: number) => void; on: boolean; told: boolean } | null>(null)
+  const live = useRef<{ film: Director; pace: (dt: number) => void; on: boolean; told: boolean } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -33,7 +30,6 @@ function Scene({ onOpen, onFail }: Props) {
       if (!alive) return film.dispose()
       const setLevel = (n: number) => {
         film.setLevel(n)
-        live.current?.old?.stage.setLevel(n)
         setDpr(Math.min(devicePixelRatio, DPR[n]!))
         // уровень виден проверочным скриптам
         note(gl.domElement, 'level', String(n))
@@ -49,13 +45,6 @@ function Scene({ onOpen, onFail }: Props) {
       }
       mark('scene', 1)
       // остальной день подгружается, пока человек смотрит рассвет
-      const [{ createWorld }, { createStage }] = await Promise.all([import('@/scene/world'), import('@/scene/stage')])
-      const world = await createWorld(phone ? 0.75 : 1, phone ? 5 : 12)
-      if (!alive) return world.dispose()
-      const stage = createStage(gl, scene, camera, world)
-      scene.add(world.root)
-      await stage.prepare(() => alive)
-      it.old = { world, stage }
       await film.more(() => alive)
       note(gl.domElement, 'full', 'true')
     }
@@ -75,17 +64,12 @@ function Scene({ onOpen, onFail }: Props) {
       gl.domElement.removeEventListener('webglcontextlost', lost)
       calls.forEach((c) => removeEventListener(c, hurry))
       live.current?.film.dispose()
-      if (live.current?.old) {
-        scene.remove(live.current.old.world.root)
-        live.current.old.stage.dispose()
-      }
       live.current = null
     }
-  }, [gl, scene, camera, setDpr, onFail])
+  }, [gl, camera, setDpr, onFail])
 
   useEffect(() => {
     live.current?.film.resize(size.width, size.height)
-    live.current?.old?.stage.resize(size.width, size.height)
   }, [size, dpr])
 
   // приоритет 1: R3F отдаёт отрисовку нам
@@ -97,13 +81,7 @@ function Scene({ onOpen, onFail }: Props) {
       onOpen()
     }
     if (it.told) it.pace(delta)
-    const time = state.clock.elapsedTime + 20
-    const mine = it.film.render(time, delta)
-    const page = gl.domElement.closest<HTMLElement>('.stage')
-    if (page) page.dataset.film = String(mine)
-    if (mine || !it.old) return
-    it.old.world.update(camera, time, Math.min(delta, 0.05))
-    it.old.stage.render(delta)
+    it.film.render(state.clock.elapsedTime + 20, delta)
   }, 1)
 
   return null

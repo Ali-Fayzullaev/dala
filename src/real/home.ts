@@ -106,6 +106,7 @@ export function createHome(kit: Real, depth: ArrayBuffer) {
         /* свет очага из двери ложится на порог и косяк */
         float spill = exp(-pow((vL.x + .02)/${ground ? '(.55 + (-2.6 - vL.y)*.35)' : '.62'}, 2.)*2.)*${ground ? 'smoothstep(-6.6, -3., vL.y)' : 'smoothstep(1.9, 1., vL.z)*step(vL.y, 0.)*.35'};
         c += vec3(1.,.45,.15)*spill*uHearth*${ground ? '.10' : 'toLin(a.rgb)'};
+        c *= smoothstep(.15, 1.9, distance(vW, cameraPosition));
         gl_FragColor = ${ground ? 'vec4(c, a.a*.8)' : 'vec4(c*a.a, a.a)'};
       }`,
       { uA: { value: kit.pics['home-a']! }, uF: { value: kit.pics['home-f']! }, uCamp: camp, uHearth: hearth },
@@ -128,7 +129,7 @@ export function createHome(kit: Real, depth: ArrayBuffer) {
       const f = flicker(time)
       camp.value = lit * 11 * f
       const warm = 0.75 + 0.25 * Math.min(1, Math.max(0, (p - 0.9) / 0.04))
-      burn.value = 0.62 * f * warm
+      burn.value = 0.46 * f * warm
       sway.value = 0.5 + 0.5 * Math.sin(time * 5.3 + Math.sin(time * 2.1) * 2)
       hearth.value = 0.85 * f
       // порог пройден: снаружи больше ничего не видно

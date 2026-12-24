@@ -1,8 +1,8 @@
 /** Чем сцены отличаются: рельеф `float ground(vec2)` и тени `float sunAt(vec3)`. */
-export type Place = { ground: string; shade: string }
+export type Place = { ground: string; shade: string; /** Два неба сразу: одно переходит в другое. */ dusk?: boolean }
 
 /** Общий GLSL кадра: небо из HDRI, облака, воздух, ветер. */
-export const real = ({ ground, shade }: Place) => /* glsl */ `
+export const real = ({ ground, shade, dusk }: Place) => /* glsl */ `
 uniform float uTime, uLift, uMist, uFront; uniform vec3 uSun, uAmb, uLight; uniform sampler2D uSky, uShade;
 ${ground}
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -12,9 +12,16 @@ float fbm(vec2 p){ float s = 0., a = .5; for(int i=0;i<4;i++){ s += a*vn(p); p =
 vec3 toLin(vec3 c){ return mix(c/12.92, pow((c+.055)/1.055, vec3(2.4)), step(.04045, c)); }
 
 /* небо записано логарифмом: 8 бит хватает от тени до ореола солнца */
-vec3 skyAt(float az, float el, float lod){
+${
+  dusk
+    ? `uniform sampler2D uSky2; uniform float uBlend, uLift2; uniform vec2 uPan;
+/* за краем снимка небо продолжается зеркально */
+vec3 page(sampler2D t, float az, float el, float lod){ vec2 uv = vec2(az/2.16421 + .5, (.872665 - el)/.925025); uv.x = 1. - abs(1. - mod(uv.x, 2.)); return (exp2(textureLod(t, clamp(uv, .002, .998), lod).rgb*6.40939) - 1.)/6.; }
+vec3 skyAt(float az, float el, float lod){ return mix(page(uSky, az - uPan.x, el - uLift, lod), page(uSky2, az - uPan.y, el - uLift2, lod), uBlend); }`
+    : `vec3 skyAt(float az, float el, float lod){
   vec2 uv = vec2(az/2.16421 + .5, (.872665 - (el - uLift))/.925025);
   return (exp2(textureLod(uSky, clamp(uv, .002, .998), lod).rgb*6.40939) - 1.)/6.;
+}`
 }
 /* облака плывут: два сдвинутых кадра неба сменяют друг друга, ореол солнца остаётся на месте */
 vec3 skyFlow(float az, float el, float lod){

@@ -78,7 +78,8 @@ async function sow(density: number, plan: Plan) {
       const x = (rnd() * 2 - 1) * half(z1)
       if (Math.abs(x) > half(z)) continue
       const field = noise(x / 6.5 + 3, z / 8) * 0.65 + noise(x / 2.1, z / 2.6) * 0.35
-      const bare = noise(x / 2.6 + 50, z / 3.4 + 9)
+      const cut = trim?.(x, z) ?? 1
+      const bare = cut < 1 ? 0 : noise(x / 2.6 + 50, z / 3.4 + 9)
       const seed = rnd()
       if (closed?.(x, z)) continue
       if (!free(x, z, wide && seed < wide ? 1.4 : 0.35)) continue
@@ -96,10 +97,9 @@ async function sow(density: number, plan: Plan) {
       }
       // у юрт трава вытоптана
       const worn = Math.min(9, ...yurts.map((y) => Math.hypot((x - y.x) / 6.5, (z - y.z - 3) / 7)))
-      const cut = trim?.(x, z) ?? 1
       if (cut < 1) {
         s *= cut
-        if (tile > 13 || tile < 6) tile = pick(LOW)
+        if (tile > 13 || tile < 4) tile = rnd() < 0.5 ? pick(THIN) : pick(LEAFY)
       }
       if (worn < 1) {
         s *= 0.35 + 0.5 * worn

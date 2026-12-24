@@ -42,7 +42,7 @@ vec3 dark(vec3 d, float lod){
   vec3 m = textureLod(uMilky, clamp(uv, .002, .998), lod).rgb; m = m*m*mix(vec3(.72,.86,1.12), vec3(1.), smoothstep(.2, .7, m.r));
   /* у горизонта воздух светлее и гасит слабое */
   float low = exp(-max(el, 0.)*5.5);
-  vec3 c = m*m.g*3.2*(1. - .72*low) + m*.20 + uDeep*(.55 + 1.7*low);
+  vec3 c = m*m.g*1.7*(1. - .72*low) + m*.15 + uDeep*(.55 + 1.7*low);
   vec4 r = ridges(d, uDeep*.42, vec3(0.), lod);
   return mix(c, r.rgb + uDeep*.55*exp(-max(el, 0.)*26.), r.a);
 }
@@ -67,6 +67,10 @@ function full(kit: Real, body: string, uniforms: Record<string, IUniform>) {
 export const createVista = (kit: Real, look: Outlook) => full(kit, `varying vec3 vDir; ${VISTA} void main(){ gl_FragColor = vec4(vista(normalize(vDir), 1., 0.), 1.); }`, vistaUniforms(kit, look))
 export const createDark = (kit: Real, look: Outlook, deep: IUniform<Vector3>) =>
   full(kit, `varying vec3 vDir; ${VISTA}${DARK} void main(){ gl_FragColor = vec4(dark(normalize(vDir), 0.), 1.); }`, { ...vistaUniforms(kit, look), uMilky: { value: kit.pics.milky! }, uDeep: deep })
+
+/** Весь день одним небом: uNight ведёт его от дневного к звёздному. */
+export const createWhole = (kit: Real, look: Outlook, deep: IUniform<Vector3>, night: IUniform<number>) =>
+  full(kit, `varying vec3 vDir; uniform float uNight; ${VISTA}${DARK} void main(){ vec3 d = normalize(vDir), c = uNight < .999 ? vista(d, 1., 0.) : vec3(0.); if(uNight > .001) c = mix(c, dark(d, 0.), uNight); gl_FragColor = vec4(c, 1.); }`, { ...vistaUniforms(kit, look), uMilky: { value: kit.pics.milky! }, uDeep: deep, uNight: night })
 
 /** Настоящие звёзды: направление, блеск и цвет из каталога. flip −1 рисует их отражение в воде. */
 export async function createStars(kit: Real, data: ArrayBuffer, look: Outlook, flip: 1 | -1) {

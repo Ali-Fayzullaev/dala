@@ -46,7 +46,7 @@ const CUTS = [-150, -80, -48, -34, -27, SEAT.z - 0.16, SEAT.z + 0.3, -17]
 const PLAN: Plan = {
   ground: groundAt,
   belts: [
-    [7, -30, 15, 0.03, 0.8],
+    [7, -30, 19, 0.03, 0.8],
     [-30, -52, 4.2, 0.15, 0.95],
     [-52, -95, 1.7, 0.5, 1],
     [-95, -180, 0.8, 0.85, 1.1],
@@ -61,7 +61,7 @@ const PLAN: Plan = {
     // просвет от камеры к зайцу и дальше по его следу
     const near = z > SEAT.z - 0.3 ? Math.abs(x - SEAT.x + (z - SEAT.z) * 0.4) / (0.55 + (z - SEAT.z) * 0.06) : 9
     const away = z <= SEAT.z ? Math.abs(x - SEAT.x + (z - SEAT.z) * 0.62) / 0.9 : 9
-    return Math.min(1, 0.3 + 0.7 * Math.max(0, Math.min(near, z > -30 ? away : 9) - 0.7) * 2)
+    return Math.min(1, 0.42 + 0.58 * Math.max(0, Math.min(near, z > -30 ? away : 9) - 0.7) * 2)
   },
   stipa: 0.52,
   face: 0.34,

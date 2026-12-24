@@ -88,8 +88,9 @@ export async function createNight(camera: PerspectiveCamera, phone: boolean): Pr
     aim(p, time) {
       rig(camera, p, time, tallTune(camera, p))
       kit.shared.uTime.value = time
-      kit.shared.uMist.value = 0.5
-      kit.shared.uAmb.value.set(0.036, 0.054, 0.098)
+      kit.shared.uMist.value = 0
+      kit.shared.uLight.value.set(0, 0, 0)
+      kit.shared.uAmb.value.set(0.03, 0.047, 0.09)
       const lit = fireLit(p)
       blaze.value = lit * flicker(time)
       camp.fire.value = lit * flicker(time) * 0.6
@@ -99,7 +100,7 @@ export async function createNight(camera: PerspectiveCamera, phone: boolean): Pr
       // у огня глаз привыкает к свету
       stars.show.value = 1 - 0.55 * step(0.87, 0.92, p)
       water.calm.value = Math.min(1, Math.max(0, (p - CROSS) / 0.05))
-      return { exposure: curve([CROSS, 0.84, 0.9, 1], [2.6, 2.4, 1.9, 1.75], p) }
+      return { exposure: curve([CROSS, 0.84, 0.9, 1], [2.6, 2.3, 1.9, 1.7], p), panel: step(0.925, 0.95, p) }
     },
     before: (gl) => water.reflect(gl, scene, camera),
     resize(w, h) {

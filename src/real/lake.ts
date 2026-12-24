@@ -26,7 +26,7 @@ const KEYS = [
   [CROSS, 3, 0.14, -424, 8, -29, 46],
 ]
 /** Камыш и трава на ближнем берегу: рамка первого кадра. */
-const REEDS: Plan = {
+export const REEDS: Plan = {
   ground: shoreAt,
   belts: [
     [-396, -407, 22, 0.05, 1.05],
@@ -101,7 +101,8 @@ export async function createLake(camera: PerspectiveCamera, phone: boolean): Pro
       water.night.value = step(0.618, 0.642, p)
       water.calm.value = 1 - step(0.612, 0.646, p)
       under.show.value = step(0.628, 0.646, p)
-      return { exposure: lerp(lerp(0.4, 0.5, k), 2.6, step(0.615, 0.644, p)) }
+      // выдержка растёт вслед за темнотой, а не раньше неё
+      return { exposure: lerp(0.4, 0.5, k) * Math.pow(5.2, step(0.624, 0.646, p) ** 1.5) }
     },
     before: (gl) => water.reflect(gl, scene, camera),
     resize(w, h) {

@@ -11,6 +11,7 @@ import { mark } from './load'
 import { createMorning } from './morning'
 import { createNight } from './night'
 import { createNoon } from './noon'
+import { createReplay } from './replay'
 import { warm, type Shot } from './shot'
 import { WingEffect } from './wing'
 
@@ -52,6 +53,9 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
     { from: CROSS, to: 1.01, make: () => createNight(camera, phone) },
   ]
   const shots: Shot[] = [dawn]
+  let again: Shot | undefined
+  /** Сцена ещё не догрузилась: кадр закрыт травой, потом она расступается. */
+  let cover = 0
   const now = gl.getDrawingBufferSize(new Vector2())
   let size: [number, number] = [now.x, now.y]
   let level = 0
@@ -75,9 +79,9 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
     film.flood(ray.x, ray.y, 3.6 * k ** 1.6, 3.2 - 2.9 * k)
   }
 
-  const aim = (shot: Shot, time: number, dt: number) => {
+  const aim = (shot: Shot, time: number, dt: number, p = day.p) => {
     if (view.mainScene !== shot.scene) view.mainScene = shot.scene
-    const look = shot.aim(day.p, time, dt)
+    const look = shot.aim(p, time, dt)
     if (intro < 1) {
       // летим сверху и сзади, взгляд сначала прямо на солнце
       const k = 1 - clamp01((intro - 0.24) / 0.76)
@@ -90,6 +94,7 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
       camera.updateMatrixWorld(true)
     }
     film.exposure = look.exposure
+    film.panel = look.panel ?? 0
     film.hush = (look.hush ?? 0) * clamp01((intro - 0.8) / 0.2)
   }
 
@@ -105,17 +110,27 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
     },
     /** Догрузить остальной день, пока человек листает. */
     async more(alive: () => boolean) {
-      for (const it of rest) {
+      const ready = async (shot: Shot) => {
+        shot.resize?.(...size)
+        shot.setLevel?.(level)
+        await warm(gl, shot.scene, camera.clone(), undefined, alive)
+        shots.push(shot)
+      }
+      const queue = [...rest]
+      while (queue.length) {
+        // первой идёт та сцена, где человек сейчас
+        const here = queue.findIndex((x) => day.p >= x.from - 0.03 && day.p < x.to)
+        const it = queue.splice(Math.max(0, here), 1)[0]!
         const shot = await it.make()
         if (it.to === NOON) wing.pictures = await loadPictures({ 'wing-a': 0.1, 'wing-s0': 0.02 }, phone)
         if (!alive()) return shot.dispose()
-        shot.resize?.(...size)
-        shot.setLevel?.(level)
-        const eye = camera.clone()
-        await warm(gl, shot.scene, eye, undefined, alive)
-        shots.push(shot)
+        await ready(shot)
         it.shot = shot
       }
+      const last = await createReplay(camera, phone)
+      if (!alive()) return last.dispose()
+      await ready(last)
+      again = last
     },
     /** Начать вылет. */
     open() {
@@ -133,13 +148,30 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
     flying: () => intro < 1,
     /** Сцены для проверочных скриптов. */
     shots,
-    /** Рисует кадр сам или отвечает false: пора прежней сцене. */
+    /** Готов ли ручной день. */
+    canReplay: () => !!again,
     render(time: number, dt: number) {
-      if (replay.on) return false
+      if (replay.on && again) {
+        hatch.enabled = veil.enabled = false
+        film.flood(0.5, 0.5, 0, 1)
+        aim(again, time, dt)
+        again.before?.(gl)
+        composer.render(dt)
+        return
+      }
       if (day.p >= DAWN_END) {
         const shot = rest.find((x) => day.p >= x.from && day.p < x.to)?.shot
-        if (!shot) return false
-        const grass = clamp01((day.p - DAWN_END + HALF) / (2 * HALF))
+        cover = shot ? Math.max(0, cover - dt / 0.9) : 1
+        const grass = Math.min(1 - cover / 2, clamp01((day.p - DAWN_END + HALF) / (2 * HALF)))
+        if (!shot) {
+          curtain.set(0.5, time)
+          hatch.enabled = true
+          veil.enabled = false
+          film.flood(0.5, 0.5, 0, 1)
+          aim(dawn, time, dt, DAWN_END)
+          composer.render(dt)
+          return
+        }
         curtain.set(grass, time)
         hatch.enabled = grass < 1
         aim(shot, time, dt)
@@ -147,7 +179,7 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
         dazzle(day.p)
         shot.before?.(gl)
         composer.render(dt)
-        return true
+        return
       }
       if (intro < 1) {
         if (!held) intro = Math.min(1, intro + dt / (rush ? 0.35 : 2.7))
@@ -160,7 +192,6 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
       dazzle(0)
       aim(dawn, time, dt)
       composer.render(dt)
-      return true
     },
     resize(w: number, h: number) {
       composer.setSize(w, h, false)
