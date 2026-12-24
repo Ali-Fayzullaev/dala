@@ -1,5 +1,5 @@
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from 'three'
-import { CAMP, GLADE, LAKE, MOUND, RIDGE, SHOAL, WATER, YURTS } from './layout'
+import { CAMP, FIRE, GLADE, HOME, LAKE, MOUND, RIDGE, SHOAL, WATER, YURTS } from './layout'
 import { pace } from './pace'
 import { lerp, step } from './progress'
 
@@ -49,16 +49,31 @@ export function groundAt(x: number, z: number) {
   return Math.max(h, lerp(WATER - 2.4, WATER + 1.15 + 0.12 * Math.sin(x * 0.3) * Math.sin(z * 0.27), Math.min(1, c * 1.35)))
 }
 
+/** Вытоптано: круг у костра и тропа от него к двери юрты. */
+function trodden(x: number, z: number) {
+  const [dx, dz] = [HOME.x + Math.sin(HOME.turn) * 3.6 - FIRE.x, HOME.z + Math.cos(HOME.turn) * 3.6 - FIRE.z]
+  const [px, pz] = [x - FIRE.x, z - FIRE.z]
+  const t = Math.min(1, Math.max(0, (px * dx + pz * dz) / (dx * dx + dz * dz)))
+  const edge = 0.5 * Math.sin(x * 1.3 + z * 0.7) + 0.3 * Math.sin(z * 2.1 - x)
+  return Math.min(step(2.5, 4, Math.hypot(px, pz) + edge), step(0.4, 1.6, Math.hypot(px - dx * t, pz - dz * t) + edge * 0.4))
+}
+
+/** Камыш у косы: кусты по самой кромке воды. */
+function reeds(x: number, z: number, h: number) {
+  const band = step(-0.5, -0.15, h - WATER) * (1 - step(0.2, 0.5, h - WATER))
+  const near = 1 - step(24, 34, Math.hypot(x - CAMP.x + 6, z - CAMP.z))
+  return band * near * step(0.1, 0.55, Math.sin(x * 0.55 + 0.9) * Math.sin(z * 0.62 - x * 0.2 + 1.2) + 0.25 * Math.sin(x * 1.7))
+}
+
 /** Где растёт трава: 1 густо, 0 голая земля, песок или вода. */
 function meadowAt(x: number, z: number, h: number) {
-  const wet = step(0.12, 0.75, h - WATER)
+  const wet = step(0.2, 0.62, h - WATER)
   const glade = step(4.6, 9.5, Math.hypot(x - GLADE.x, z - GLADE.z))
-  const camp = 1 - 0.75 * Math.exp(-((x - CAMP.x + 4) ** 2 + (z - CAMP.z) ** 2) / 260)
   const ridge = 1 - 0.2 * gauss(((x - RIDGE.x) ** 2) / 900 + ((z - RIDGE.z) ** 2) / 30)
   const mound = step(0.6, 2.1, Math.hypot(x - MOUND.x, z - MOUND.z))
   let near = 1
   for (const y of YURTS) near = Math.min(near, step(2.9, 5.2, Math.hypot(x - y.x, z - y.z)))
-  return wet * lerp(0.12, 1, glade) * camp * ridge * mound * near
+  return Math.max(reeds(x, z, h), wet * lerp(0.12, 1, glade) * trodden(x, z) * ridge * mound * near)
 }
 
 /** Область запечённой земли: x0, z0, ширина, глубина. */

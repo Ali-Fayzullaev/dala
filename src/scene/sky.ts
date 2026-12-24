@@ -74,8 +74,9 @@ void main(){
         if(H < .004 || v < -.03 || v > .26) continue;
         vec2 p = vec2(u, v*S);
         vec2 to = normalize(vec2(saz - az, uSun.y - d.y))*.05*S*.42;
-        float dens = H*(.58 + .74*puff(p*1.5 + fi*7.)) - v;
-        float dens2 = H*(.58 + .74*puff((p + to)*1.5 + fi*7.)) - v - to.y/S;
+        float fr = 1.5 + fi*.35; /* верхние ряды крупнее на экране: клубы в них мельче */
+        float dens = H*(.58 + .74*puff(p*fr + fi*7.)) - v;
+        float dens2 = H*(.58 + .74*puff((p + to)*fr + fi*7.)) - v - to.y/S;
         float a = smoothstep(0., .016, dens)*smoothstep(-.014, .012, v + (vn(p*vec2(2.6,1.))-.5)*.022);
         float lift = clamp(v/(H*1.1), 0., 1.);
         float k = clamp(.34 + (dens - dens2)*13. + lift*.42 - .16, 0., 1.);

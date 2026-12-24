@@ -123,14 +123,22 @@ void main(){
   float wood = smoothstep(.54,.60, fbm2(vW.xz/uL.x*vec2(9.,5.) + uL.z)) * smoothstep(.62,.40,h) * smoothstep(.02,.10,h);
   grass = mix(grass, vec3(.030,.058,.052), wood*.85);
   vec3 alb = mix(grass, rock, smoothstep(.20,.46, h + (a-.5)*.34 + (1.-n.y)*.30));
-  float sk = h + (n.y-.55)*.62 + (a-.5)*.30 - uL.y;
+  /* снег лежит на пологом, на крутом его режут рёбра породы: частые, вниз по склону */
+  vec3 ng = normalize(vN);
+  float steep = 1. - smoothstep(.30, .72, ng.y);
+  vec2 rq = vec2((vW.x + vW.z*.45)/uL.x*17. + (a-.5)*1.2, vW.y/uL.x*6.5 + uL.z);
+  float rib = 1. - abs(fbm(rq)*2. - 1.), fine = 1. - abs(vn(rq*vec2(3.3, 2.6) + 9.)*2. - 1.);
+  float cut = rib*.72 + fine*.28;
+  float sk = h + (n.y-.55)*.62 + (a-.5)*.16 - smoothstep(.52, .86, cut)*(.16 + .62*steep) + .10 - uL.y;
   float sw = clamp(fwidth(sk), .012, .05);
   float snow = smoothstep(-sw, sw, sk);
   alb = mix(alb, vec3(.63,.67,.76), snow);
   /* свет ложится плоскостями: две ступени с узким, но гладким переходом */
-  float d = dot(n, uSun)*.5 + .5;
+  float d = dot(n, uSun)*.5 + .5 - snow*(cut-.52)*.45;
   float w = clamp(fwidth(d), .030, .08);
   float k = smoothstep(.50-w, .50+w, d)*.5 + smoothstep(.66-w, .66+w, d)*.5;
+  /* складки на самом снегу: без них склон — одна белая заливка */
+  k *= 1. - snow*.42*smoothstep(.34, .60, cut);
   float cl = mix(.34, 1., cloudShade(vW.xz*.16 + uL.z*9.));
   vec3 col = alb * (uAmb*(.62+.38*n.y) + uLight*k*cl*mix(.62, 1., uLit));
   /* снег против солнца светится по краю */

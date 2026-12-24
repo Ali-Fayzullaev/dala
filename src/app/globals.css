@@ -165,7 +165,6 @@ footer {
 }
 
 .morning {
-  text-align: right;
   font-size: clamp(2.5rem, 5.4vw, 5.2rem);
   line-height: 1.02;
 }

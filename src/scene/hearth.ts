@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector4, type Texture } from 'three'
 import type { MaterialKit } from './kit'
-import { FIRE, HOME } from './layout'
+import { FIRE, HOME, WATER } from './layout'
 import { clamp01, step } from './progress'
 import { groundAt } from './terrain'
 import { fireLit } from './tiger'
@@ -192,6 +192,43 @@ function campfire() {
   return s.into()
 }
 
+/** Вокруг костра: бревно, войлок с подушками, дрова и камни у кромки воды. Координаты от костра. */
+function shore(ground: number) {
+  const s = new Soft()
+  const y = (x: number, z: number) => groundAt(FIRE.x + x, FIRE.z + z) - ground
+  const log = (seed: number, ax: number, az: number, bx: number, bz: number, r: number, up = 0) =>
+    s.log(4, seed, [ax, y(ax, az) + r * 0.8 + up, az], [bx, y(bx, bz) + r * 0.8 + up, bz], r)
+  log(0.3, -1.5, -1.75, 0.55, -2.25, 0.19)
+  for (let i = 0; i < 9; i++) {
+    const row = i < 4 ? 0 : i < 7 ? 1 : 2
+    const x = 2.9 + (i - [0, 4, 7][row]!) * 0.17 + row * 0.085
+    log(i * 0.29, x, 0.1 + 0.05 * Math.sin(i * 5), x + 0.03 * Math.sin(i * 3), 1.05 + 0.06 * Math.cos(i * 4), 0.082, row * 0.14)
+  }
+  const mat = (seed: number, x: number, z: number, turn: number) => {
+    // войлок лежит по земле, а не висит над склоном
+    const from = s.pos.length
+    s.pillow(1, seed, [x, 0.03, z], [1.75, 0.07, 0.95], turn, 0.12)
+    for (let i = from; i < s.pos.length; i += 3) s.pos[i + 1]! += y(s.pos[i]!, s.pos[i + 2]!)
+    const [cx, cz] = [x + Math.cos(turn) * 0.58, z - Math.sin(turn) * 0.58]
+    s.pillow(1, (seed + 0.4) % 1, [cx, y(cx, cz) + 0.17, cz], [0.42, 0.22, 0.62], turn, 0.4)
+  }
+  mat(0.1, 1.35, 1.95, 0.75)
+  mat(0.5, 1.85, -1.15, -0.85)
+  // камни ищут себе место у воды; несколько лежат кучками
+  let n = 0
+  for (let i = 0; i < 900 && n < 46; i++) {
+    const a = i * 2.399963
+    const r = 3 + ((i * 0.754878) % 1) * 17
+    const [x, z] = [Math.sin(a) * r, Math.cos(a) * r]
+    const h = y(x, z) + ground - WATER
+    if (h < -0.12 || h > 0.3 || Math.sin(x * 0.8 + 1) * Math.sin(z * 0.9) < 0.12) continue
+    const size = 0.09 + 0.3 * Math.pow((i * 0.56984) % 1, 3)
+    s.stone((i * 0.37) % 5, [x, h + WATER - ground + size * 0.2, z], size)
+    n++
+  }
+  return s.into()
+}
+
 /** Убранство: дверь по +z, почётное место напротив неё. */
 function interior() {
   const s = new Soft()
@@ -238,6 +275,8 @@ export function createHearth(kit: MaterialKit, orn: Texture, homeFloor: number) 
   }
   const stones = campfire()
   const camp = item(stones, [FIRE.x, ground, FIRE.z, 0], 1.15, 0, 0)
+  const banks = shore(ground)
+  const bank = item(banks, [FIRE.x, ground, FIRE.z, 0], 1, 0, 0)
   const rooms = interior()
   const room = item(rooms, [HOME.x, floor, HOME.z, HOME.turn], 1.06, 1, 1)
   const hearth = item(stones, [HOME.x, floor + 0.02, HOME.z, 1], 0.9, 1, 1)
@@ -272,7 +311,7 @@ export function createHearth(kit: MaterialKit, orn: Texture, homeFloor: number) 
       const out = fireLit(p) * (1 - step(0.955, 0.965, p))
       const inn = step(0.88, 0.92, p)
       root.visible = p > 0.7
-      camp.visible = p < 0.965
+      camp.visible = bank.visible = p < 0.965
       room.visible = hearth.visible = p > 0.85
       const flick = 0.86 + 0.09 * Math.sin(time * 9.1) + 0.05 * Math.sin(time * 23.7 + 1) + 0.05 * Math.sin(time * 4.3)
       lit.setX(0, out)
@@ -289,6 +328,6 @@ export function createHearth(kit: MaterialKit, orn: Texture, homeFloor: number) 
       if (k < 0.5) f.set(FIRE.x, ground + 0.75, FIRE.z, out * (1 - k * 2) * 1.5 * flick)
       else f.set(HOME.x, floor + 0.62, HOME.z, inn * (k * 2 - 1) * flick)
     },
-    dispose: () => [stones, rooms, fg, sg].forEach((g) => g.dispose()),
+    dispose: () => [stones, banks, rooms, fg, sg].forEach((g) => g.dispose()),
   }
 }

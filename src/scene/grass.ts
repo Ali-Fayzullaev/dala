@@ -1,5 +1,6 @@
 import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector2, type Float32BufferAttribute, BufferAttribute } from 'three'
 import type { MaterialKit } from './kit'
+import { WATER } from './layout'
 
 /** Лента из n отрезков: x — сторона -1..1, y — высота 0..1. */
 function strip(n: number, tip: boolean) {
@@ -65,6 +66,9 @@ void main(){
   /* у воды и на поляне трава редеет и мельчает */
   keep *= step(aSeed.x*.96 + .02, g4.w);
   float h = uB.x * (.50 + .62*aSeed.z) * (.60 + .75*small) * (.62 + .80*big) * mix(.35, 1., g4.w);
+  /* у самой воды вместо травы камыш */
+  float reed = smoothstep(${(WATER + 0.55).toFixed(2)}, ${(WATER + 0.15).toFixed(2)}, g4.x)*step(.05, g4.w);
+  h *= 1. + 1.5*reed;
   float ang = aSeed.w*6.2832;
   vec2 rd = vec2(cos(ang), sin(ang));
   float f; vec2 ps = push(p, 1.5, f);
@@ -74,7 +78,7 @@ void main(){
   h *= keep*(1. - .35*f);
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec2 sdv = normalize(mix(vec2(-rd.y, rd.x), normalize(right.xz), .62));
-  float w = uB.y*(.65+.7*aSeed.x)*(1. + dist*uB.z)*keep;
+  float w = uB.y*(.65+.7*aSeed.x)*(1. + dist*uB.z)*keep*mix(.4, 1., smoothstep(0., .7, g4.w));
   float prof = pow(1.-t, .62)*(.62+.38*smoothstep(0.,.25,t));
   float bend = t*t*(1.+.25*t);
   float l2 = min(dot(lean,lean), 1.6);
@@ -104,6 +108,8 @@ void main(){
   float near_ = mix(.50, 1., smoothstep(1.2, 15., d));
   vec3 col = shade(alb, normalize(vN), vM, vW)*near_;
   col += alb*uLight*back*vM*t*(1.9 + 1.5*g)*mix(.7, 1., near_);
+  /* огонь просвечивает стебли */
+  col += alb*fireLight(vW, vec3(0.,1.,0.))*t*.9;
   gl_FragColor = vec4(air(col, vW, 1.), 1.);
 }`
 
@@ -117,7 +123,7 @@ void main(){
   float patch_ = smoothstep(.40, .60, fbm2(p*.045 + 40.));
   keep *= step(aSeed.z, .16 + .84*patch_);
   vec4 g4 = land(p);
-  keep *= step(aSeed.y*.7 + .28, g4.w);
+  keep *= step(aSeed.y*.5 + .46, g4.w);
   float gs = gust(p);
   float ang = aSeed.w*6.2832; vec2 rd = vec2(cos(ang), sin(ang));
   float f; vec2 ps = push(p, 1.6, f);
