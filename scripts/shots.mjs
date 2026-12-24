@@ -30,6 +30,8 @@ await Promise.all(
     await page.waitForSelector('.stage[data-ready="true"]', { timeout: 45000 }).catch(() => log.push('сцена не готова'))
     await page.evaluate(() => document.fonts.ready)
     if (rest.includes('--bare')) await page.addStyleTag({ content: 'body *:not(:has(canvas)):not(canvas){visibility:hidden!important} body *:has(canvas)::before, body *:has(canvas)::after{display:none!important}' })
+    // весь день догружен
+    await page.waitForSelector('canvas[data-full]', { timeout: 40000, state: 'attached' }).catch(() => log.push('день не догрузился'))
     await page.waitForTimeout(1200)
     if (mouse) await page.mouse.move(...mouse.split(',').map((k, i) => Number(k) * (i ? height : width)))
     for (const s of mine) {

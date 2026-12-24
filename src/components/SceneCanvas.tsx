@@ -13,6 +13,8 @@ type Props = { onOpen: () => void; onFail: () => void }
 /** Плотность пикселей для каждого уровня качества. */
 const DPR = [1.5, 1.1, 0.8] as const
 mark('code', 1)
+/** Метки на холсте для проверочных скриптов. */
+const note = (el: HTMLElement, name: string, value: string) => void (el.dataset[name] = value)
 
 function Scene({ onOpen, onFail }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
@@ -34,7 +36,7 @@ function Scene({ onOpen, onFail }: Props) {
         live.current?.old?.stage.setLevel(n)
         setDpr(Math.min(devicePixelRatio, DPR[n]!))
         // уровень виден проверочным скриптам
-        gl.domElement.dataset.level = String(n)
+        note(gl.domElement, 'level', String(n))
       }
       const it = { film, pace: createPacer(setLevel), on: false, told: false } as NonNullable<typeof live.current>
       live.current = it
@@ -54,6 +56,8 @@ function Scene({ onOpen, onFail }: Props) {
       scene.add(world.root)
       await stage.prepare(() => alive)
       it.old = { world, stage }
+      await film.more(() => alive)
+      note(gl.domElement, 'full', 'true')
     }
     // не загрузилась сцена или пропал контекст: показываем готовые кадры
     start().catch((e: unknown) => {

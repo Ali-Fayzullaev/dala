@@ -1,7 +1,7 @@
 """Горы: рендер веера рельефа в Cycles. Отдельно свет неба, отдельно солнце на двух высотах, отдельно даль.
-blender -b --factory-startup -P scripts/real/mountains.py -- <имя> <ширина> <сэмплы>"""
+blender -b --factory-startup -P scripts/real/mountains.py -- <имя> <ширина> <сэмплы> [снимки: sky,dist,метка:азимут:высота,...]"""
 import bpy, sys, math, os, numpy as np
-name, W, SPP = sys.argv[-3], int(sys.argv[-2]), int(sys.argv[-1])
+av = sys.argv[sys.argv.index('--') + 1:]; name, W, SPP = av[0], int(av[1]), int(av[2]); SHOTS = av[3].split(',') if len(av) > 3 else ['sky', 'sun1:-13:5', 'sun2:-13:11', 'dist']
 R = os.getcwd().replace('\\', '/') + '/assets-src'
 z = np.load(f'{R}/dem/{name}.npz'); H, C, az, ds, h0 = z['H'].astype(np.float64), z['C'].astype(np.float32) / 255, z['az'], z['ds'], float(z['h0'])
 LO, HI, HALF = -1.5, 24.0, 60.0
@@ -73,10 +73,13 @@ sc.render.film_transparent = True; sc.render.resolution_x = W; sc.render.resolut
 sc.view_settings.view_transform = 'Raw'; ims = sc.render.image_settings; ims.file_format = 'OPEN_EXR'; ims.color_depth = '16'; ims.color_mode = 'RGBA'
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']
 su = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); sc.collection.objects.link(su); su.data.angle = math.radians(.6)
-def shot(tag, sky, sun, el):
+def shot(tag, sky, sun, el, az=-13.):
     bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = sky; su.data.energy = sun * math.pi
-    su.rotation_euler = (math.radians(90 - el), 0, math.radians(180 + 13)); sc.render.filepath = f'{R}/out/{name}_{tag}.exr'; bpy.ops.render.render(write_still=True)
-shot('sky', 1, 0, 5); shot('sun1', 0, 1, 5); shot('sun2', 0, 1, 11)
+    su.rotation_euler = (math.radians(90 - el), 0, math.radians(180 - az)); sc.render.filepath = f'{R}/out/{name}_{tag}.exr'; bpy.ops.render.render(write_still=True)
+for s_ in SHOTS:
+    if s_ == 'sky': shot('sky', 1, 0, 5)
+    elif ':' in s_: t_, a_, e_ = s_.split(':'); shot(t_, 0, 1, float(e_), float(a_))
+if 'dist' not in SHOTS: sys.exit()
 # даль: логарифм расстояния излучением
 em = nt.nodes.new('ShaderNodeEmission'); cdn = nt.nodes.new('ShaderNodeCameraData'); nt.links.new(cdn.outputs['View Distance'], em.inputs['Strength']); nt.links.new(em.outputs[0], out.inputs['Surface'])
 cy.samples = 1; cy.use_denoising = False; ims.color_depth = '32'; shot('dist', 0, 0, 5)

@@ -1,12 +1,14 @@
 import { BlendFunction, BloomEffect, EffectComposer, EffectPass, RenderPass } from 'postprocessing'
-import { HalfFloatType, type PerspectiveCamera, type WebGLRenderer } from 'three'
-import { clamp01, day, replay } from '@/scene/progress'
+import { HalfFloatType, Vector2, type PerspectiveCamera, type WebGLRenderer } from 'three'
+import { clamp01, CROSS, day, replay } from '@/scene/progress'
 import { loadPictures } from './assets'
 import { CurtainEffect } from './curtain'
 import { createDawn } from './dawn'
 import { GateEffect } from './gate'
+import { createLake } from './lake'
 import { FilmEffect } from './lens'
 import { mark } from './load'
+import { createNight } from './night'
 import { warm, type Shot } from './shot'
 
 export type Director = Awaited<ReturnType<typeof createDirector>>
@@ -29,7 +31,14 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
   const hatch = new EffectPass(camera, gate, curtain)
   composer.addPass(hatch)
   composer.addPass(new EffectPass(camera, bloom, film))
+  /** Остальной день: каждая сцена знает своё место и догружается по порядку. */
+  const rest: { from: number; to: number; make: () => Promise<Shot>; shot?: Shot }[] = [
+    { from: 0.45, to: CROSS, make: () => createLake(camera, phone) },
+    { from: CROSS, to: 1.01, make: () => createNight(camera, phone) },
+  ]
   const shots: Shot[] = [dawn]
+  const now = gl.getDrawingBufferSize(new Vector2())
+  let size: [number, number] = [now.x, now.y]
   let level = 0
   /** Вылет из юрты: 0–1, единица значит «уже на воле». */
   let intro = 1
@@ -64,6 +73,19 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
       gl.getContext().flush()
       mark('shaders', 1)
     },
+    /** Догрузить остальной день, пока человек листает. */
+    async more(alive: () => boolean) {
+      for (const it of rest) {
+        const shot = await it.make()
+        if (!alive()) return shot.dispose()
+        shot.resize?.(...size)
+        shot.setLevel?.(level)
+        const eye = camera.clone()
+        await warm(gl, shot.scene, eye, undefined, alive)
+        shots.push(shot)
+        it.shot = shot
+      }
+    },
     /** Начать вылет. */
     open() {
       intro = 0
@@ -78,9 +100,20 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
       held = k < 1
     },
     flying: () => intro < 1,
+    /** Сцены для проверочных скриптов. */
+    shots,
     /** Рисует кадр сам или отвечает false: пора прежней сцене. */
     render(time: number, dt: number) {
-      if (replay.on || day.p > DAWN_END) return false
+      if (replay.on) return false
+      if (day.p > DAWN_END) {
+        const shot = rest.find((x) => day.p >= x.from && day.p < x.to)?.shot
+        if (!shot) return false
+        hatch.enabled = false
+        aim(shot, time, dt)
+        shot.before?.(gl)
+        composer.render(dt)
+        return true
+      }
       if (intro < 1) {
         if (!held) intro = Math.min(1, intro + dt / (rush ? 0.35 : 2.7))
         gate.t = intro
@@ -94,7 +127,8 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
     },
     resize(w: number, h: number) {
       composer.setSize(w, h, false)
-      shots.forEach((s) => s.resize?.(w * gl.getPixelRatio(), h * gl.getPixelRatio()))
+      size = [Math.round(w * gl.getPixelRatio()), Math.round(h * gl.getPixelRatio())]
+      shots.forEach((s) => s.resize?.(...size))
     },
     setLevel(n: number) {
       level = n

@@ -22,6 +22,9 @@ async function open(name: string, small: boolean, part?: string) {
   return t
 }
 
+/** Файл с числами: звёзды и точки. */
+export const loadData = (name: string) => fetchBlob(`/real/${name}`).then((b) => b.arrayBuffer())
+
 /** Картинки сцены. Общие между сценами скачиваются один раз. weights: примерный вес для линии загрузки. */
 export async function loadPictures<K extends string>(names: Record<K, number>, small: boolean, track = false) {
   const list = Object.entries(names) as [K, number][]

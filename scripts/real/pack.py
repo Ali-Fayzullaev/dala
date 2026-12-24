@@ -61,3 +61,18 @@ if 'horses' in what:
 if 'ground' in what:
     im = Image.open('assets-src/tex/brown_mud_leaves_01_diff.jpg').convert('RGB'); hh = Image.open('assets-src/tex/brown_mud_leaves_01_disp.jpg').convert('L').resize(im.size); save(Image.merge('RGBA', (*im.split(), hh)), 'ground', 72, 70)
 t = [sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT) if f.endswith('-s.webp') == s) / 1e6 for s in (False, True)]; print('всего МБ: компьютер %.2f, телефон %.2f' % tuple(t))
+
+def heaven(src, name, col, gain):
+    """Небо сцены: col — столбец панорамы в градусах, который станет азимутом 0. Поле то же, что у рассвета."""
+    a = np.nan_to_num(np.load(f'assets-src/sky/{src}.npy').astype(np.float32), posinf=6e4); H, W = a.shape[:2]; x = np.arange(int((col - 62) / 360 * W), int((col + 62) / 360 * W)) % W; s = a[int(40 / 180 * H):int(93 / 180 * H)][:, x] * gain
+    print(name, 'медиана', np.median(s, (0, 1))); l = s.max(-1, keepdims=True); s = s * np.minimum(1, 14 / np.maximum(l, 1e-6)); s = resize(s, 1600, 684); e = np.log2(1 + np.clip(s, 0, 14) * 6) / np.log2(1 + 14 * 6); e += (np.random.default_rng(0).random(e.shape[:2] + (1,)) - .5) / 255; save(Image.fromarray(q8(e)), name, 95)
+if 'heavens' in what: heaven('table_mountain_2', 'sky-mor', 229.7 + 45, 2.4); heaven('kloofendal_48d_partly_cloudy', 'sky-day', 214.2 + 106, 1.5); heaven('belfast_sunset', 'sky-sun', 217.7 - 9, .5)
+def ridge(name, a, suns, dist, out):
+    """Тени гор: до двух положений солнца и даль, три полосы одна под другой."""
+    a = load(f'{SRC}/{a}.exr'); d = load(f'{SRC}/{dist}.exr'); lum = lambda c: c @ np.array([.3, .59, .11]); w, h = 2400, round(2400 * a.shape[0] / a.shape[1]); R = []
+    for s in suns: s = load(f'{SRC}/{s}.exr'); s = resize(s, a.shape[1], a.shape[0]) if s.shape != a.shape else s; A, S, al = split(a, s); R.append(srgb(lum(S)))
+    while len(R) < 2: R.append(R[0] * 0)
+    if d.shape != a.shape: d = resize(d, a.shape[1], a.shape[0])
+    D = d[..., :3] / np.maximum(d[..., 3:], 1e-3); dd = split(np.dstack([D * d[..., 3:], d[..., 3:]]), a)[0][..., 0]; R.append(np.log(np.clip(dd, 300, 60000) / 300) / np.log(200)); save(Image.fromarray(q8(np.vstack(R)), 'L').resize((w, h * 3), Image.LANCZOS), out + '-s0', 84)
+    if name: save(Image.fromarray(np.dstack([q8(srgb(A)), q8(al)]), 'RGBA').resize((w, h), Image.LANCZOS), name + '-a', 84)
+if 'ridges' in what: ridge('', 'O_sky', ['O_mor', 'O_day'], 'O_dist', 'noon'); ridge('peaks', 'L_sky', ['L_sun1'], 'L_dist', 'peaks')
