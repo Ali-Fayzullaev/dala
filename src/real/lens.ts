@@ -23,12 +23,16 @@ export class FilmEffect extends Effect {
         float under = (1. - smoothstep(.20, .42, uv.y))*(aspect < 1. ? 1. : 1. - smoothstep(.42, .72, uv.x));
         c *= 1. - .62*hush*under;
         /* за формой темнее: она стоит в тени от двери */
-        float shade = aspect < 1. ? .12 + .80*(1. - smoothstep(.42, .60, uv.y)) : 1. - smoothstep(.16, .52, uv.x);
+        float shade = aspect < 1. ? .12 + .80*(1. - smoothstep(.46, .60, uv.y)) : 1. - smoothstep(.16, .52, uv.x);
         c *= 1. - .80*panel*shade;
         /* цены стоят на воде, вода под ними темнее */
         c *= 1. - foot*(aspect < 1. ? .66*(1. - smoothstep(.50, .64, uv.y)) : .70*(1. - smoothstep(.20, .46, uv.y)));
         /* солнце бьёт в объектив: свет растекается от него по кадру */
-        if(flood.z > 0.){ float r = length((uv - flood.xy)*vec2(aspect, 1.)); c = c*(1. + flood.z*.35) + vec3(1.,.70,.36)*flood.z*(exp(-r*flood.w) + .12*flood.z*.1); }
+        if(flood.z > 0. && aspect < 1.){
+          /* узкий экран светится весь, белая вспышка бьёт в глаза: вместо неё золотая дымка */
+          float k = pow(flood.z/3.6, .625), r = length((uv - flood.xy)*vec2(aspect, 1.));
+          c = mix(c, vec3(.34,.155,.075) + vec3(1.9,1.12,.52)*exp(-r*3.4) + vec3(.35,.20,.09)*exp(-r*1.2), .94*smoothstep(0., 1., k));
+        } else if(flood.z > 0.){ float r = length((uv - flood.xy)*vec2(aspect, 1.)); c = c*(1. + flood.z*.35) + vec3(1.,.70,.36)*flood.z*(exp(-r*flood.w) + .12*flood.z*.1); }
         c = AgXToneMapping(c);
         vec3 s = pow(max(c, 0.), vec3(1./2.2));
         /* печать: чуть плотнее тени, цвет вернуть после AgX */

@@ -96,7 +96,7 @@ export async function createNight(camera: PerspectiveCamera, phone: boolean): Pr
     aim(p, time) {
       const tune = tallTune(camera, p)
       // узкий экран: на тропе взгляд выше, чтобы под ногами не было пустой земли; войдя, видим шанырак, потом взгляд опускается к огню над формой
-      const down = camera.aspect < 1 ? 22 * step(0.922, 0.955, p) - 9 * step(0.862, 0.885, p) * (1 - step(0.9, 0.922, p)) : 0
+      const down = camera.aspect < 1 ? 29 * step(0.922, 0.955, p) - 9 * step(0.862, 0.885, p) * (1 - step(0.9, 0.922, p)) : 0
       rig(camera, p, time, (tilt, fov) => {
         const [t, f] = tune(tilt, fov)
         return [t - down, f]

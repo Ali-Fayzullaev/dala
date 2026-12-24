@@ -70,7 +70,8 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
     const before = p < DUSK
     const k = before ? step(0.434, DUSK, p) : 1 - step(DUSK - 0.003, 0.472, p)
     if (k <= 0) return film.flood(0.5, 0.5, 0, 1)
-    if (before) ray.set(-0.55 + 0.5 * k, 0.9, 0)
+    // узкий экран: свет заранее приходит туда, где потом стоит вечернее солнце
+    if (before) ray.set(-0.55 + (camera.aspect < 1 ? 0.97 : 0.5) * k, camera.aspect < 1 ? 0.9 - 0.3 * k : 0.9, 0)
     else {
       ray.set(Math.sin(SUN_AZ * RAD) * 0.99, 0.14, -Math.cos(SUN_AZ * RAD)).add(camera.position).project(camera)
       ray.x = ray.x * 0.5 + 0.5
