@@ -12,8 +12,9 @@ float starLayer(vec3 d, float n, float keep, float px, out float tint){
   /* звезда держится в середине клетки и не обрезается её краем */
   vec3 s = normalize(i + .3 + .4*h33(i.zxy + 7.));
   float l = length(d - s);
-  float size = px*(.75 + 1.1*r.z*r.z);
-  float b = .18 + 1.6*pow(r.z, 5.);
+  /* почти все звёзды мелкие, ярких единицы */
+  float size = px*(.62 + .95*pow(r.z, 9.));
+  float b = .16 + .5*r.z*r.z + 2.4*pow(r.z, 14.);
   float tw = .72 + .28*sin(uTime*(1.2 + 3.*r.y) + r.x*900.);
   return exp(-l*l/(size*size))*b*tw;
 }
@@ -29,14 +30,14 @@ vec3 nightSky(vec3 d, float px){
   float wide = exp(-lat*lat*5.5);
   /* тёмные рукава пыли вдоль середины */
   float dust = smoothstep(.40, .66, fbm(q*vec2(2.1, 3.4) + warp*2.2 + 11.)) * exp(-lat*lat*46.);
-  float glow = wide*.18 + core*smoothstep(.22, .80, cloud)*1.05;
-  glow *= 1. - dust*.82;
+  float glow = wide*.24 + core*(.25 + smoothstep(.22, .74, cloud)*1.75);
+  glow *= 1. - dust*.88;
   float heart = exp(-pow(lon - 1.1, 2.)*.7);
   vec3 col = mix(vec3(.115,.170,.330), vec3(.52,.36,.33), core*heart*.75) * glow * (.42 + .75*heart);
   float t;
-  float s = starLayer(d, 26., .55, px*1.35, t)*1.5; col += s*mix(vec3(.72,.84,1.25), vec3(1.25,.98,.72), step(.72, t));
-  s = starLayer(d, 62., .30 + .3*wide, px, t); col += s*mix(vec3(.75,.86,1.2), vec3(1.15,.95,.78), step(.8, t));
-  s = starLayer(d, 138., .10 + .50*glow, px*.82, t); col += s*.62*vec3(.86,.92,1.1);
+  float s = starLayer(d, 24., .34, px*1.5, t)*1.5; col += s*mix(vec3(.72,.84,1.25), vec3(1.25,.98,.72), step(.72, t));
+  s = starLayer(d, 62., .13 + .22*wide, px, t); col += s*mix(vec3(.75,.86,1.2), vec3(1.15,.95,.78), step(.8, t));
+  s = starLayer(d, 138., .06 + .34*min(glow, 1.4), px*.86, t); col += s*.60*vec3(.86,.92,1.1);
   return col * smoothstep(-.02, .22, d.y);
 }
 `
@@ -50,7 +51,7 @@ void main(){
   float ang = acos(clamp(dot(d, uSun), -1., 1.));
   vec3 col = mix(airColor(d), uMid, smoothstep(.10, .30, y));
   col = mix(col, uTop, smoothstep(.16, .62, y));
-  if(uNight > .001) col += nightSky(d, max(length(fwidth(d))*.62, .0009))*uNight;
+  if(uNight > .001) col += nightSky(d, max(length(fwidth(d))*.62*uPx, .0009))*uNight;
   float day_ = 1. - uNight;
   if(day_ > .001){
     vec2 cp = d.xz / (y + .16);

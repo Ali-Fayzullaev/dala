@@ -1,5 +1,5 @@
 import { Effect, EffectAttribute } from 'postprocessing'
-import { Uniform, Vector2, Vector3 } from 'three'
+import { Uniform, Vector2, Vector3, Vector4 } from 'three'
 
 /** Лучи: свет неба вокруг солнца тянется через просветы травы и букв. */
 export class RaysEffect extends Effect {
@@ -82,6 +82,8 @@ export class GradeEffect extends Effect {
     super(
       'Grade',
       /* glsl */ `
+      /* подложка под текст: цвет и сила; на узком экране ложится снизу, на широком слева */
+      uniform vec4 panel;
       float g21(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){
         vec3 c = max(inputColor.rgb, 0.);
@@ -94,12 +96,18 @@ export class GradeEffect extends Effect {
         s += (g21(px + fract(time)*61.) - .5)*.022;
         s = mix(s, s*s*(3.-2.*s), .42);
         s = mix(vec3(l), s, 1.13);
+        float away = aspect < 1. ? smoothstep(.30, .74, uv.y) : smoothstep(.12, .58, uv.x);
+        s = mix(s, panel.rgb, panel.a*(1. - away));
         s *= mix(vec3(.97,.99,1.03), vec3(1.02,1.,.97), smoothstep(.2,.8,l));
         s += (g21(px*1.7+3.) - .5)/255.;
         vec2 q = uv - .5;
         s *= 1. - dot(q,q)*.42;
         outputColor = vec4(pow(max(s, 0.), vec3(2.2)), inputColor.a);
       }`,
+      { uniforms: new Map<string, Uniform>([['panel', new Uniform(new Vector4(0.13, 0.05, 0.14, 0))]]) },
     )
+  }
+  get panel() {
+    return this.uniforms.get('panel')!.value as Vector4
   }
 }

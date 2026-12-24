@@ -33,7 +33,7 @@ const KEYS: Key[] = [
   { t: 0.37, top: '#3F88C4', mid: '#8FC1DD', low: '#DCE8E6', light: '#FFF7E4', power: 1.8, amb: '#7BA3D2', ambPower: 0.78, glow: 0.1, haze: 0.5, mist: 0.16, mistH: 0.5, lit: 1, cloud: 0.9 },
   { t: 0.46, top: '#3873B2', mid: '#9FB4CB', low: '#F9CF92', light: '#FFD596', power: 1.7, amb: '#6E88B8', ambPower: 0.74, glow: 0.3, haze: 0.62, mist: 0.2, mistH: 0.55, lit: 1, cloud: 0.9 },
   { t: 0.53, top: '#3A4F8C', mid: '#C98A86', low: '#FFA25A', light: '#FFAE66', power: 1.6, amb: '#6A6CA2', ambPower: 0.7, glow: 0.7, haze: 0.8, mist: 0.34, mistH: 0.6, lit: 1, cloud: 0.85 },
-  { t: 0.6, top: '#3B2F56', mid: '#B4526A', low: '#FF7A3D', light: '#FF8A48', power: 1.45, amb: '#5C5488', ambPower: 0.66, glow: 1, haze: 0.95, mist: 0.46, mistH: 0.7, lit: 0.9, cloud: 0.8 },
+  { t: 0.6, top: '#3B2F56', mid: '#B4526A', low: '#FF7A3D', light: '#FF8A48', power: 1.45, amb: '#5C5488', ambPower: 0.66, glow: 0.82, haze: 0.95, mist: 0.46, mistH: 0.7, lit: 0.9, cloud: 0.8 },
   { t: 0.645, top: '#241F44', mid: '#7A3F66', low: '#E0623C', light: '#FF7440', power: 0.7, amb: '#4A4676', ambPower: 0.56, glow: 0.9, haze: 0.95, mist: 0.5, mistH: 0.7, lit: 0.5, cloud: 0.6 },
   { t: 0.675, top: '#0E1534', mid: '#2F3260', low: '#5E4566', light: '#9DB7E8', power: 0, amb: '#35446F', ambPower: 0.5, glow: 0, haze: 0.8, mist: 0.4, mistH: 0.6, lit: 0.8, cloud: 0.2 },
   { t: 0.72, top: '#050A1B', mid: '#0D1833', low: '#1D2F54', light: '#9DB7E8', power: 0.3, amb: '#33497A', ambPower: 0.42, glow: 0.1, haze: 0.62, mist: 0.4, mistH: 0.6, lit: 1, cloud: 0 },
@@ -76,6 +76,8 @@ export function createShared(ground: Texture) {
     /** Костёр: место и сила */
     uFire: { value: new Vector4(0, -100, 0, 0) },
     uGround: { value: ground },
+    /** Размер звезды: в отражении половинного разрешения пиксель крупнее */
+    uPx: { value: 1 },
   }
 }
 
@@ -117,7 +119,7 @@ export function applyDaylight(s: Shared, t: number) {
  * После перехода они меняются местами, поэтому склейки нет.
  */
 export function clocks(p: number) {
-  const dusk = p < 0.6 ? p : lerp(0.6, 0.72, step(0.6, 0.735, p))
+  const dusk = p < 0.6 ? p : lerp(0.6, 0.72, step(0.65, 0.76, p))
   const night = p < 0.585 ? p : Math.max(p, lerp(0.585, 0.72, step(0.585, 0.636, p)))
   return p < CROSS ? { above: dusk, below: night } : { above: night, below: dusk }
 }

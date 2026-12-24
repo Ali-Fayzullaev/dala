@@ -14,6 +14,8 @@ export const CAMP = { x: 30, z: -476 }
 export const FIRE = { x: 21.5, z: -470.5 }
 /** Юрта, в которую входит камера в конце, и куда смотрит её дверь (радианы, 0 — к зрителю). */
 export const HOME = { x: 29, z: -482, turn: -0.62 }
+/** Островок отдельной юрты у воды */
+const ISLET = { x: 7, z: -487 }
 export type Yurt = { x: number; z: number; turn: number; s: number }
 /** Стоящие юрты: у рассветной тропы, вокруг поляны и на косе. turn — куда смотрит дверь, 0 к зрителю. */
 export const YURTS: Yurt[] = [
@@ -23,9 +25,12 @@ export const YURTS: Yurt[] = [
   { x: -25, z: -222, turn: 0.7, s: 1.04 },
   { x: 40, z: -208, turn: -0.9, s: 0.95 },
   { ...HOME, s: 1.08 },
-  { x: 43, z: -491, turn: -0.5, s: 1 },
-  { x: 9, z: -487, turn: -0.2, s: 0.94 },
+  { x: 43, z: -491, turn: -0.5, s: 1.1 },
+  { ...ISLET, turn: -0.2, s: 0.94 },
 ]
+/** Отмель: по ней на закате скачет табун. */
+export const SHOAL = { x: 3, z: -423.5, depth: 0.32 }
+export const BOAT = { x: 2.2, z: -480.6, turn: 0.95 }
 export const COWS = [
   { x: -12.5, z: -203, yaw: 1.95, s: 1 },
   { x: -19, z: -209, yaw: -2.2, s: 0.95 },

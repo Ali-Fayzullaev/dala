@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, Insta
 import type { MaterialKit } from './kit'
 import { GLADE, HOME, YURTS } from './layout'
 import { createOrnament } from './ornament'
-import { clamp01, step } from './progress'
+import { chosen, clamp01, step } from './progress'
 import { groundAt } from './terrain'
 
 /** Размеры в метрах: радиус, высота решётки, круг шанырака. */
@@ -340,6 +340,8 @@ export function createYurts(kit: MaterialKit) {
     })
     return new Mesh(frameGeo, m)
   }
+  // список цен: на двоих, семейная, у воды
+  const picked = [0, 0, 0]
   const glade = frame(all[n - 1]!, floor[n - 1]!)
 
   const smokeSheet = new Sheet()
@@ -368,7 +370,14 @@ export function createYurts(kit: MaterialKit) {
       st.uPole!.value = 1 - step(0.366, 0.374, p)
       glade.visible = p > 0.2 && p < 0.5
       const lamp = Math.max(night, 0.55 * (1 - step(0.0, 0.075, p)), 0.4 * step(0.52, 0.62, p))
-      for (let i = 0; i < n; i++) iEx.setW(i, lamp * (0.8 + 0.2 * Math.sin(i * 2.7)))
+      for (let i = 0; i < n; i++) {
+        let k = lamp * (0.8 + 0.2 * Math.sin(i * 2.7))
+        if (i >= 5 && i < 8) {
+          const on = (picked[i - 5]! += ((chosen.i === i - 5 ? 1 : 0) - picked[i - 5]!) * 0.09)
+          k += on * 0.9
+        }
+        iEx.setW(i, k)
+      }
       iEx.setXYZW(n - 1, 1, wall * (2 - wall), top * (2 - top), night)
       iEx.needsUpdate = true
     },

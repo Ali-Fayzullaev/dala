@@ -11,6 +11,7 @@ import { createMist } from './mist'
 import { createMountains, veil } from './mountains'
 import { pace } from './pace'
 import { clamp01, CROSS, day, pointer, step } from './progress'
+import { createProps } from './props'
 import { createSky } from './sky'
 import { createWater } from './water'
 import { createYurts } from './yurt'
@@ -34,8 +35,9 @@ export async function createWorld(density: number, horses: number) {
   const yurts = createYurts(kit)
   const fauna = await createFauna(kit, horses)
   const water = createWater(kit)
+  const props = createProps(kit)
   const root = new Group()
-  root.add(mountains.root, letters.root, mist.root, land.root, grass.root, yurts.root, fauna.root, water.mesh, sky)
+  root.add(mountains.root, letters.root, mist.root, land.root, grass.root, yurts.root, fauna.root, props.root, water.mesh, sky)
   // всё уже в мировых координатах, пересчитывать матрицы каждый кадр незачем
   root.updateMatrixWorld(true)
 
@@ -87,14 +89,14 @@ export async function createWorld(density: number, horses: number) {
   return {
     root,
     shared,
-    resize: (w: number, h: number) => water.resize(w * 0.5, h * 0.5),
+    resize: (w: number, h: number) => water.resize(w, h, horses > 5),
     /** Снимок зеркального мира. Делается до основного кадра и только пока озеро видно. */
     reflect(gl: WebGLRenderer, scene: Scene, cam: PerspectiveCamera) {
       if (!water.mesh.visible) return
       const { above, below } = clocks(day.p)
       grass.root.visible = false
       applyDaylight(shared, below)
-      water.reflect(gl, scene, cam)
+      water.reflect(gl, scene, cam, day.p > 0.638 && day.p < CROSS)
       applyDaylight(shared, above)
       grass.root.visible = true
     },
@@ -116,7 +118,7 @@ export async function createWorld(density: number, horses: number) {
       touchGrass(cam, dt)
     },
     dispose() {
-      ;[land, mountains, letters, mist, grass, yurts, fauna, water].forEach((o) => o.dispose())
+      ;[land, mountains, letters, mist, grass, yurts, fauna, props, water].forEach((o) => o.dispose())
       sky.geometry.dispose()
       ground.dispose()
       kit.dispose()

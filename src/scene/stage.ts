@@ -10,10 +10,11 @@ export type Stage = ReturnType<typeof createStage>
 export function createStage(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, world: World) {
   const rays = new RaysEffect()
   const ripple = new RippleEffect()
+  const grade = new GradeEffect()
   const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.86, luminanceSmoothing: 0.35, intensity: 0.55, radius: 0.78 })
   const composer = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: 4 })
   composer.addPass(new RenderPass(scene, camera))
-  composer.addPass(new EffectPass(camera, ripple, rays, bloom, new GradeEffect()))
+  composer.addPass(new EffectPass(camera, ripple, rays, bloom, grade))
   const sun = new Vector3()
   const size = gl.getDrawingBufferSize(new Vector2())
   world.resize(size.x, size.y)
@@ -87,6 +88,7 @@ export function createStage(gl: WebGLRenderer, scene: Scene, camera: Perspective
       const d = day.p - CROSS
       ripple.power = d < 0 ? step(-0.014, 0, d) : 1 - step(0, 0.02, d)
       ripple.phase = d * 22 + world.shared.uTime.value * 0.05
+      grade.panel.w = 0.8 * step(0.5, 0.53, day.p) * (1 - step(0.597, 0.617, day.p))
       world.reflect(gl, scene, camera)
       composer.render(dt)
     },

@@ -4,7 +4,7 @@ const f = (v: number) => v.toFixed(3)
 
 /** Общий GLSL: шум, земля, ветер, небо и воздух. Подключается в каждый материал. */
 export const COMMON = /* glsl */ `
-uniform float uTime, uGlow, uHaze, uMist, uMistH, uLit, uCloud, uNight, uDisc;
+uniform float uTime, uGlow, uHaze, uMist, uMistH, uLit, uCloud, uNight, uDisc, uPx;
 uniform vec3 uSun, uTop, uMid, uLow, uLight, uAmb;
 uniform vec4 uPtr, uFire;
 uniform sampler2D uGround;

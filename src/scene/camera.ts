@@ -1,6 +1,6 @@
 import { MathUtils, type PerspectiveCamera } from 'three'
 import { WATER } from './layout'
-import { CROSS, curve } from './progress'
+import { clamp01, CROSS, curve, step } from './progress'
 import { groundAt } from './terrain'
 
 /** Полёт камеры: p, x, высота над землёй или водой, z, поворот вправо, наклон вверх, угол обзора, крен. */
@@ -58,7 +58,13 @@ export function applyCamera(cam: PerspectiveCamera, p: number, time: number, swa
   // у самой воды камера не качается
   const rest = Math.min(1, Math.abs(p - CROSS) / 0.03)
   const yaw = at(YAW) + sway.x * side * 1.1 + Math.sin(time * 0.23) * 0.18
-  const pitch = at(PITCH) + sway.y * 0.6 + Math.sin(time * 0.31 + 1) * 0.12
+  let tilt = at(PITCH)
+  if (cam.aspect < 1) {
+    // высокий кадр шире по вертикали: у воды смотрим круче, а над ценами поднимаем озеро выше текста
+    tilt *= 1 + 0.3 * clamp01((Math.abs(tilt) - 10) / 19)
+    tilt -= 8 * step(0.51, 0.545, p) * (1 - step(0.6, 0.63, p))
+  }
+  const pitch = tilt + sway.y * 0.6 + Math.sin(time * 0.31 + 1) * 0.12
   cam.position.set(x + sway.x * side * 0.25, y + Math.sin(time * 0.4) * 0.03 * rest, z)
   cam.rotation.set(MathUtils.degToRad(pitch), MathUtils.degToRad(-yaw), roll, 'YXZ')
   const fov = at(FOV) * (cam.aspect < 1 ? 1.42 : 1)

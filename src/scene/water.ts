@@ -8,11 +8,11 @@ void main(){ vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(p
 const FRAG = /* glsl */ `varying vec3 vW;
 uniform sampler2D uMirror; uniform mat4 uMirrorPV; uniform float uCalm;
 /* рябь: три октавы бегущего шума, отдаём наклон поверхности */
-float waveH(vec2 q){
+float waveH(vec2 q, float d){
   float t = uTime;
   return vn(q*vec2(.55, 1.1) + vec2(t*.35, t*.22))*1.
-       + vn(ROT*q*vec2(1.7, 2.6) + vec2(-t*.5, t*.62))*.42
-       + vn(q*vec2(4.6, 6.4) + vec2(t*.9, -t*.8))*.15;
+       + vn(ROT*q*vec2(1.7, 2.6) + vec2(-t*.5, t*.62))*.42*(1. - smoothstep(35., 90., d))
+       + vn(q*vec2(4.6, 6.4) + vec2(t*.9, -t*.8))*.15*(1. - smoothstep(12., 34., d));
 }
 void main(){
   vec3 r = vW - cameraPosition; float d = length(r); r /= d;
@@ -20,8 +20,8 @@ void main(){
   float deep = max(vW.y - g4.x, 0.);
   vec2 q = vW.xz;
   float e = .05 + d*.004;
-  float h = waveH(q);
-  vec2 s = vec2(waveH(q + vec2(e, 0.)) - h, waveH(q + vec2(0., e)) - h)/e;
+  float h = waveH(q, d);
+  vec2 s = vec2(waveH(q + vec2(e, 0.), d) - h, waveH(q + vec2(0., e), d) - h)/e;
   /* полосы ряби от ветра рядом с гладкими окнами */
   float wind = smoothstep(.38, .70, vn(q*vec2(.010, .040) + vec2(uTime*.02, 0.) + 3.)*.7 + vn(q*vec2(.05, .16) + 9.)*.3);
   float amp = mix(.012, .060, wind)*uCalm*smoothstep(.0, .5, deep)/(1. + d*.010);
@@ -49,9 +49,12 @@ export function createWater(kit: MaterialKit) {
   g.setAttribute('position', new Float32BufferAttribute([x0, WATER, z1, x1, WATER, z1, x0, WATER, z0, x1, WATER, z0], 3))
   g.setIndex([0, 1, 2, 2, 1, 3])
   const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4, wrapS: MirroredRepeatWrapping, wrapT: MirroredRepeatWrapping })
+  // у самой поверхности зеркало занимает весь кадр: там нужен снимок в полном размере
+  const sharp = target.clone()
+  const image = { value: target.texture }
   const pv = new Matrix4()
   const calm = { value: 1 }
-  const mesh = new Mesh(g, kit.make({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uMirror: { value: target.texture }, uMirrorPV: { value: pv }, uCalm: calm } }))
+  const mesh = new Mesh(g, kit.make({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uMirror: image, uMirrorPV: { value: pv }, uCalm: calm } }))
   mesh.frustumCulled = false
   mesh.renderOrder = -2
 
@@ -93,19 +96,27 @@ export function createWater(kit: MaterialKit) {
     mesh,
     /** 1 обычная рябь, 0 чистое зеркало */
     calm,
-    resize: (w: number, h: number) => target.setSize(Math.max(4, Math.round(w)), Math.max(4, Math.round(h))),
-    reflect(gl: WebGLRenderer, scene: Scene, cam: PerspectiveCamera) {
+    resize(w: number, h: number, full: boolean) {
+      target.setSize(Math.max(4, Math.round(w * 0.5)), Math.max(4, Math.round(h * 0.5)))
+      sharp.setSize(full ? w : 4, full ? h : 4)
+    },
+    reflect(gl: WebGLRenderer, scene: Scene, cam: PerspectiveCamera, close: boolean) {
       aim(cam)
+      const out = close && sharp.width > 4 ? sharp : target
+      image.value = out.texture
+      kit.shared.uPx.value = out === sharp ? 1 : 0.62
       mesh.visible = false
-      gl.setRenderTarget(target)
+      gl.setRenderTarget(out)
       gl.clear()
       gl.render(scene, eye)
       gl.setRenderTarget(null)
       mesh.visible = true
+      kit.shared.uPx.value = 1
     },
     dispose() {
       g.dispose()
       target.dispose()
+      sharp.dispose()
     },
   }
 }

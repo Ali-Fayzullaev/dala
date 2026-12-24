@@ -1,8 +1,9 @@
 import { Group, Vector3, type PerspectiveCamera } from 'three'
 import { createAnimal, loadVat, type Animal } from './animals'
 import type { MaterialKit } from './kit'
-import { COWS, MOUND, RIDGE } from './layout'
+import { COWS, MOUND, RIDGE, SHOAL, WATER } from './layout'
 import { clamp01, curve, lerp, step } from './progress'
+import { createSplash } from './splash'
 import { groundAt } from './terrain'
 
 /** Масти: гнедая, вороная, соловая, рыжая, серая, буланая. Последнее число — светлота гривы. */
@@ -78,6 +79,37 @@ function createHerd(animal: Animal, count: number) {
       }
     }
     started = true
+  }
+}
+
+/** Закат: табун скачет по отмели кругом, конец круга далеко за кадром. */
+function createBathers(animal: Animal, splash: ReturnType<typeof createSplash>, count: number) {
+  const gallop = animal.clips.gallop as { at: number; n: number; sec: number; speed: number }
+  const V = 9.6
+  const HALF = 38
+  const size = (i: number) => (i % 5 === 3 ? 0.88 : 1.1 + hash(i + 3) * 0.14)
+  // плотная группа впереди и отставшие следом
+  const off = (i: number) => -(i < count * 0.65 ? i * 2.9 : i * 2.9 + 19) + (hash(i + 5) - 0.5) * 1.6
+  const stride = gallop.speed * gallop.sec * 1.17 * 1.35
+  splash.gait.value = [V, stride / V]
+  let start = -1
+  return (p: number, time: number) => {
+    // при входе в кадр голова табуна уже у левого края
+    if (start < 0) start = time
+    const leave = step(0.594, 0.63, p) * 170
+    for (let i = 0; i < count; i++) {
+      const t = time - start
+      const run = V * t + off(i) + 26
+      const lap = ((run % (2 * HALF)) + 2 * HALF) % (2 * HALF)
+      const x = SHOAL.x - HALF + lap + leave + Math.sin(t * 0.5 + i * 1.7) * 0.5
+      const z = SHOAL.z + (hash(i + 9) - 0.5) * 6.4 + Math.sin(t * 0.36 + i) * 0.4
+      const s = size(i)
+      const pb = (V * t) / (gallop.speed * gallop.sec * s * 1.35) + hash(i + 40)
+      const show = Math.abs(x - SHOAL.x) < 76
+      splash.at[i]!.set(x, z, s, show ? 1 : 0)
+      if (show) animal.push({ x, z, y: WATER - SHOAL.depth, yaw: Math.PI / 2 - 0.05 * Math.sin(t * 0.36 + i), scale: s, a: gallop, pa: pb })
+    }
+    return () => (start = -1)
   }
 }
 
@@ -167,16 +199,26 @@ export async function createFauna(kit: MaterialKit, horses: number) {
   const root = new Group()
   list.forEach((a) => root.add(a.mesh))
   const herd = createHerd(all.horse, horses)
+  const splash = createSplash(kit, horses)
+  const bathe = createBathers(all.horse, splash, horses)
+  root.add(splash.mesh)
+  let reset = () => {}
   return {
     root,
     update(cam: PerspectiveCamera, p: number, time: number, dt: number) {
       list.forEach((a) => a.begin())
       if (p < 0.3) herd(cam, p, dt)
+      splash.mesh.visible = p > 0.545 && p < 0.628
+      if (splash.mesh.visible) reset = bathe(p, time)
+      else reset()
       if (p > 0.135 && p < 0.262) runHare(all.hare, p, time)
       if (p > 0.225 && p < 0.29) flyEagle(all.eagle, cam, p, time)
       if (p > 0.2 && p < 0.5) grazeCows(all.cow, time)
       list.forEach((a) => a.end())
     },
-    dispose: () => list.forEach((a) => a.dispose()),
+    dispose() {
+      list.forEach((a) => a.dispose())
+      splash.dispose()
+    },
   }
 }

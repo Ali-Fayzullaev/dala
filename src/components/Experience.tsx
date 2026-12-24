@@ -1,12 +1,19 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 import { copy } from '@/content'
-import { P_END, pointer } from '@/scene/progress'
-import { useDayScroll } from './useDayScroll'
+import { chosen, P_END, pointer, STOPS } from '@/scene/progress'
+import { goTo, useDayScroll } from './useDayScroll'
 
 const SceneCanvas = dynamic(() => import('./SceneCanvas'), { ssr: false })
+
+const link = (p: number) => ({
+  onClick: (e: MouseEvent) => {
+    e.preventDefault()
+    goTo(p)
+  },
+})
 
 export function Experience() {
   const [ready, setReady] = useState(false)
@@ -35,6 +42,17 @@ export function Experience() {
         <div className="scene" aria-hidden="true">
           <SceneCanvas density={1} onReady={onReady} />
         </div>
+        <nav>
+          <a href="#top" className="brand" {...link(0)}>
+            {copy.name}
+          </a>
+          <a href="#stay" {...link(STOPS.stay)}>
+            {copy.stay.title}
+          </a>
+          <a href="#book" {...link(STOPS.book)}>
+            {copy.book}
+          </a>
+        </nav>
         <section className="dawn" data-line="dawn">
           <h1 className="sr-only">{copy.name}</h1>
           <p>
@@ -54,6 +72,23 @@ export function Experience() {
             <span key={l}>{l} </span>
           ))}
         </p>
+        <section className="stay" id="stay" data-line="stay">
+          <h2>{copy.stay.title}</h2>
+          <ul>
+            {copy.stay.yurts.map((y, i) => {
+              const pick = (on: boolean) => () => void (chosen.i = on ? i : -1)
+              return (
+                <li key={y.name}>
+                  <a href="#book" {...link(STOPS.book)} onPointerEnter={pick(true)} onPointerLeave={pick(false)} onFocus={pick(true)} onBlur={pick(false)}>
+                    <strong>{y.name}</strong>
+                    <span>{y.about}</span>
+                    <em>{y.price}</em>
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
         <footer>{copy.concept}</footer>
       </div>
     </main>

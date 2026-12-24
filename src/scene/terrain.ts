@@ -1,5 +1,5 @@
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from 'three'
-import { CAMP, GLADE, LAKE, MOUND, RIDGE, WATER, YURTS } from './layout'
+import { CAMP, GLADE, LAKE, MOUND, RIDGE, SHOAL, WATER, YURTS } from './layout'
 import { pace } from './pace'
 import { lerp, step } from './progress'
 
@@ -38,8 +38,14 @@ export function groundAt(x: number, z: number) {
   h = h > bank + 1.5 ? h : bank + 0.75 * Math.exp((h - bank - 1.5) / 0.75) + 0.75
   h = lerp(h, WATER - 2.4, 1 - step(0.62, 1.16, d))
   // коса выходит в озеро от правого берега
-  const along = step(-6, 30, x - CAMP.x + 14)
+  const along = step(-9, 8, x - CAMP.x + 14)
   const c = Math.exp(-(((z - CAMP.z + 4) / (13 + 10 * along)) ** 2)) * along
+  // отмель для табуна и островок отдельной юрты
+  const shoal = Math.exp(-(((z - SHOAL.z + Math.sin(x * 0.07) * 1.2) / 5) ** 4)) * (1 - step(70, 110, Math.abs(x - SHOAL.x)))
+  h = Math.max(h, lerp(WATER - 2.4, WATER - SHOAL.depth, shoal))
+  const own = YURTS[7]!
+  const islet = Math.exp(-((Math.hypot((x - own.x) * 0.86, z - own.z) / 5.4) ** 4))
+  h = Math.max(h, lerp(WATER - 2.4, WATER + 0.62, islet))
   return Math.max(h, lerp(WATER - 2.4, WATER + 1.15 + 0.12 * Math.sin(x * 0.3) * Math.sin(z * 0.27), Math.min(1, c * 1.35)))
 }
 

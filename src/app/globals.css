@@ -51,6 +51,59 @@ body {
   pointer-events: none;
 }
 
+.stage::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 6.5rem;
+  background: linear-gradient(to bottom, rgb(14 20 38 / 0.5), transparent);
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+
+.stage[data-tone='day']::before {
+  opacity: 0;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 0.35em;
+}
+
+nav {
+  left: var(--edge);
+  right: var(--edge);
+  top: 1.4rem;
+  display: flex;
+  gap: clamp(1.1rem, 2.4vw, 2.4rem);
+  font-size: 1.1875rem;
+  transition: color 0.5s;
+}
+
+.stage[data-tone='day'] nav {
+  color: #14304a;
+}
+
+nav a {
+  padding-block: 0.4rem;
+  text-decoration: none;
+}
+
+nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 1px;
+}
+
+.brand {
+  margin-right: auto;
+}
+
 .stage > :not(.scene) {
   position: absolute;
   z-index: 1;
@@ -83,7 +136,7 @@ body {
   visibility: hidden;
   left: var(--edge);
   right: var(--edge);
-  top: 6.5svh;
+  top: 14svh;
   color: #14304a;
   text-wrap: balance;
 }
@@ -114,7 +167,7 @@ footer {
 .noon {
   visibility: hidden;
   left: var(--edge);
-  top: 7svh;
+  top: 14svh;
   color: #14304a;
   font-size: clamp(1.6rem, 2.9vw, 2.8rem);
   line-height: 1.16;
@@ -124,7 +177,72 @@ footer {
   display: block;
 }
 
+/* тень под ценами рисует сцена (GradeEffect.panel) */
+.stay {
+  visibility: hidden;
+  inset: 0 auto 0 0;
+  width: min(62rem, 82vw);
+  padding: 0 0 4.6rem var(--edge);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.stay h2 {
+  font-weight: 400;
+  font-size: clamp(2.3rem, 4.2vw, 4rem);
+  line-height: 1;
+  margin-bottom: clamp(1.2rem, 4svh, 2.4rem);
+}
+
+.stay ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: clamp(0.9rem, 3svh, 1.7rem);
+}
+
+.stay a {
+  display: grid;
+  gap: 0.18rem;
+  width: fit-content;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.stay strong {
+  font-weight: 400;
+  font-size: clamp(1.5rem, 2.2vw, 2.1rem);
+  line-height: 1.1;
+}
+
+.stay span {
+  font-size: 1.125rem;
+}
+
+.stay em {
+  font-style: normal;
+  font-size: 1.3125rem;
+  color: #ffd39b;
+}
+
+.stay a:hover strong,
+.stay a:focus-visible strong {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
 @media (max-width: 640px) {
+  .stay {
+    inset: auto 0 0;
+    width: auto;
+    padding: 7rem var(--edge) 5rem;
+  }
+  nav {
+    font-size: 1.0625rem;
+  }
   .hint {
     right: auto;
     left: var(--edge);
