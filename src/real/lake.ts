@@ -101,8 +101,10 @@ export async function createLake(camera: PerspectiveCamera, phone: boolean): Pro
       water.night.value = step(0.618, 0.642, p)
       water.calm.value = 1 - step(0.612, 0.646, p)
       under.show.value = step(0.628, 0.646, p)
+      const prices = step(0.495, 0.525, p) * (1 - step(0.595, 0.62, p))
+      water.glint.value = camera.aspect < 1 ? 1 - 0.75 * prices : 1
       // выдержка растёт вслед за темнотой, а не раньше неё
-      return { exposure: lerp(0.4, 0.5, k) * Math.pow(5.2, step(0.624, 0.646, p) ** 1.5) }
+      return { exposure: lerp(0.4, 0.5, k) * Math.pow(5.2, step(0.624, 0.646, p) ** 1.5), foot: prices }
     },
     before: (gl) => water.reflect(gl, scene, camera),
     resize(w, h) {

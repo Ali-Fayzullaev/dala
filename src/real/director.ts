@@ -95,6 +95,7 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
     }
     film.exposure = look.exposure
     film.panel = look.panel ?? 0
+    film.foot = look.foot ?? 0
     film.hush = (look.hush ?? 0) * clamp01((intro - 0.8) / 0.2)
   }
 

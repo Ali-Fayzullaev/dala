@@ -80,12 +80,15 @@ export async function createReplay(camera: PerspectiveCamera, phone: boolean): P
       k.uLight.value.set(...SUN(s))
       k.uMist.value = curve([0, 0.3, 0.7, 0.9, 1], [0.8, 0.2, 0.15, 0.7, 0], s)
       water.night.value = night
+      // дорожка на воде загорается, когда солнце вышло над хребтом
+      const ridge = curve([-30, -5, 30], [8.4, 5, 3.2], az)
+      water.glint.value = 0.1 + 0.9 * step(ridge - 1.4, ridge + 0.6, el)
       stars.show.value = night
       look.row.value = step(0.1, 0.4, s)
       camp.update(chosen.i, curve([0, 0.2, 0.75, 0.92, 0.97, 1], [0.4, 0, 0, 0.8, 0.6, 0.25], s))
       reeds.cull(camera.position.z)
       reeds.touch(camera, dt)
-      return { exposure: Math.exp(curve([0, 0.15, 0.4, 0.7, 0.9, 0.96, 1], [0.5, 0.46, 0.34, 0.34, 0.48, 1.1, 2.6].map(Math.log), s)) }
+      return { exposure: Math.exp(curve([0, 0.15, 0.4, 0.7, 0.9, 0.96, 1], [0.5, 0.48, 0.5, 0.5, 0.52, 1.1, 2.6].map(Math.log), s)) }
     },
     before: (gl) => water.reflect(gl, scene, camera),
     resize(w, h) {

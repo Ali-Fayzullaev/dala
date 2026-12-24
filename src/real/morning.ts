@@ -166,6 +166,13 @@ export async function createMorning(camera: PerspectiveCamera, phone: boolean): 
     aim(p, time, dt) {
       const tall = clamp01((1.25 - camera.aspect) / 0.7)
       rig(camera, p, time, (tilt, fov) => [tilt, fov + 14 * tall])
+      if (tall) {
+        // узкий экран: взгляд держит зайца, потом возвращается на общий путь
+        const hold = tall * step(0.16, 0.18, p) * (1 - step(0.2, 0.225, p))
+        const yaw = -Math.atan2(SEAT.x - camera.position.x, camera.position.z - SEAT.z) + 3 * RAD
+        camera.rotation.y = lerp(camera.rotation.y, yaw, hold)
+        camera.updateMatrixWorld(true)
+      }
       const s = kit.shared
       const k = clamp01((p - 0.15) / 0.13)
       const el = lerp(11, 16, k) * RAD

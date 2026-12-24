@@ -1,4 +1,7 @@
-import { FIRE, HOME } from '@/scene/layout'
+/** Костёр на берегу. */
+export const FIRE = { x: 18.2, z: -473.8 }
+/** Юрта, в которую входит камера, и куда смотрит её дверь: радианы, 0 к зрителю. */
+export const HOME = { x: 29, z: -482, turn: -0.62 }
 
 /** Озеро лежит на высоте 0. Низкая коса с лагерем за водой и камыш у ног зрителя. */
 export const SPIT = { x: 34, z: -487 }
@@ -29,4 +32,4 @@ export const CAMP_YURTS = [
   { x: 43, z: -491, s: 1.12, k: 1 },
   { x: 14.5, z: -492, s: 0.98, k: 1 },
 ] as const
-export { FIRE, HOME }
+

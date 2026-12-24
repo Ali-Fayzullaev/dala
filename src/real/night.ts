@@ -86,7 +86,13 @@ export async function createNight(camera: PerspectiveCamera, phone: boolean): Pr
   return {
     scene,
     aim(p, time) {
-      rig(camera, p, time, tallTune(camera, p))
+      const tune = tallTune(camera, p)
+      // узкий экран: войдя, видим шанырак, потом взгляд опускается к огню над формой
+      const down = camera.aspect < 1 ? 22 * step(0.922, 0.955, p) : 0
+      rig(camera, p, time, (tilt, fov) => {
+        const [t, f] = tune(tilt, fov)
+        return [t - down, f]
+      })
       kit.shared.uTime.value = time
       kit.shared.uMist.value = 0
       kit.shared.uLight.value.set(0, 0, 0)
