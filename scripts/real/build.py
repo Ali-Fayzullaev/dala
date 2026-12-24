@@ -1,7 +1,7 @@
 """Сборка юрты по кадрам: дверь, решётка раздвигается, шанырак на шесте, жерди, войлок, верёвки.
 blender -b --factory-startup -P scripts/real/build.py -- <пиксели> <сэмплы> <кадров> <номера через запятую или all> [папка]"""
 import sys, os; sys.path.insert(0, os.getcwd() + '/scripts/real'); from lab import *
-av = sys.argv[sys.argv.index('--') + 1:]; PX, SPP, NF = int(av[0]), int(av[1]), int(av[2]); WANT = range(NF) if av[3] == 'all' else [int(x) for x in av[3].split(',')]; OUT = av[4] if len(av) > 4 else 'build'
+av = sys.argv[sys.argv.index('--') + 1:]; PX, SPP, NF = int(av[0]), int(av[1]), int(av[2]); WANT = range(NF) if av[3] == 'all' else [] if av[3] == 'none' else [int(x) for x in av[3].split(',')]; OUT = av[4] if len(av) > 4 else 'build'
 felt, wood, woodd = photo('polar_fleece_diff'), photo('weathered_planks_diff'), photo('weathered_planks_disp')
 _o = bpy.data.images.load(SRC + '/tex/ornament.png'); _a = np.empty(512 * 512 * 4, np.float32); _o.pixels.foreach_get(_a); ORN = _a.reshape(512, 512, 4)[..., :2].copy()
 R, WALL, RISE, TURN, SEED, DIST = 3.05, 1.55, 1.6, -.30, 2, 17.; C0 = np.array([0, DIST, 0.]); RT = .62; ZT = WALL + RISE - .02
@@ -38,8 +38,9 @@ def tube(A, B, r, col, mat, w=48, uv=0., lay=.0):
     A, B = np.array(A, float), np.array(B, float); ax = (B - A) / np.linalg.norm(B - A); u = np.cross(ax, [0, 0, 1.]); u = u if np.linalg.norm(u) > .1 else np.cross(ax, [1., 0, 0]); u /= np.linalg.norm(u); v = np.cross(ax, u); h = 60; tt = np.linspace(0, 1, h); a = np.linspace(0, 2 * math.pi, w, endpoint=False); X, Y = np.meshgrid(a, tt); rr = r * (1 + .10 * (fbm(np.stack([np.sin(X) * 2, np.cos(X) * 2, Y * 5 + uv], -1).reshape(-1, 3)).reshape(h, w) - .5) * 2)
     P = A + (B - A) * Y[..., None] + (np.cos(X) * rr)[..., None] * u + (np.sin(X) * rr)[..., None] * v; tx = tap(felt, (X * r / .9).ravel(), (Y * np.linalg.norm(B - A) / .9 + uv).ravel()).mean(1).reshape(h, w); grid(P + C0, col * (.75 + .25 * tx / tx.mean())[..., None], mat, True)
     for e, sgn in ((A, -1), (B, 1)): q = np.linspace(.02, 1, 14); Xq, Q = np.meshgrid(a, q); spir = .55 + .45 * (np.sin(Q * 34 + Xq) > -.3); grid(e + C0 + (np.cos(Xq) * Q * r)[..., None] * u + (np.sin(Xq) * Q * r)[..., None] * v + ax * sgn * .01, (col * spir[..., None]), mat, True)
-def frame(i, t):
-    sc = scene(SPP); mat, rope, dark, lath = material('felt', .10), material('rope'), material('w'), material('l', 0, .6)
+def yurt(t, ajar=0.):
+    """Юрта на шаге t сборки. ajar: на сколько радиан распахнута дверь."""
+    mat, rope, dark, lath = material('felt', .10), material('rope'), material('w'), material('l', 0, .6)
     # решётка: четыре звена раздвигаются от двери по кругу
     span = 2 * math.pi - 2 * DOOR; sec = 4; per = 14; L = 2.05; full = span / sec; e = [sm(.02 + .065 * k, .14 + .065 * k, t) for k in range(sec)]; wid = [full * (.07 + .93 * x) for x in e]; at = TURN + DOOR; P, rr, cc = [], [], []
     for k in range(sec):
@@ -93,14 +94,17 @@ def frame(i, t):
         strands(P, rr, cc, rope)
     # дверь и рама стоят с самого начала
     ux, uy, up_ = np.array([math.cos(TURN), math.sin(TURN), 0]), np.array([math.sin(TURN), -math.cos(TURN), 0]), np.array([0, 0, 1.])
-    def plank(cx, w_, z0, z1, off, depth, tn, uvx, orn=0):
+    def plank(cx, w_, z0, z1, off, depth, tn, uvx, orn=0, hinge=None):
         a, b = 40, 120; X, Y = np.meshgrid(np.linspace(-w_ / 2, w_ / 2, a), np.linspace(z0, z1, b)); h = tap(woodd, (X.ravel() + uvx) / 1.1, Y.ravel() / 1.1)[:, 0].reshape(b, a); edge = np.minimum(1, np.minimum(np.arange(a), np.arange(a)[::-1]) / 2.)[None]; O = off + depth * edge + .012 * (h - .5); col = tap(wood, (X.ravel() + uvx) / 1.1, Y.ravel() / 1.1).reshape(b, a, 3) * tn
         if orn: o = tap(ORN, (X / w_ + .5).ravel(), (Y / w_).ravel() + .1)[:, 0].reshape(b, a) * (np.abs(X) < w_ * .42); O = O - .010 * o; col = col * (1 - .45 * o[..., None])
-        grid(X[..., None] * ux + cx * ux + Y[..., None] * up_ + O[..., None] * uy + C0, col * (.6 + .4 * np.clip(Y / .35, 0, 1))[..., None], dark)
-    ro = R - .02; TN = np.array([2.1, 1.05, .62]); plank(-.46, .11, 0, 1.52, ro, .13, TN, .1); plank(.46, .11, 0, 1.52, ro, .13, TN, .5); plank(0, 1.06, 1.46, 1.62, ro + .01, .14, TN, .8, 1); plank(-.205, .40, .05, 1.46, ro - .01, .05, TN * [1.1, .85, .75], .2, 1); plank(.205, .40, .05, 1.46, ro - .01, .05, TN * [1.1, .85, .75], .65, 1); plank(0, 1.0, -.02, .09, ro + .03, .14, TN * .7, .3)
+        XX = X + cx
+        if hinge is not None: r_ = (XX - hinge) * math.copysign(1, hinge); XX, O = hinge + math.copysign(1, hinge) * r_ * math.cos(ajar), O - r_ * math.sin(ajar)
+        grid(XX[..., None] * ux + Y[..., None] * up_ + O[..., None] * uy + C0, col * (.6 + .4 * np.clip(Y / .35, 0, 1))[..., None], dark)
+    ro = R - .02; TN = np.array([2.1, 1.05, .62]); plank(-.46, .11, 0, 1.52, ro, .13, TN, .1); plank(.46, .11, 0, 1.52, ro, .13, TN, .5); plank(0, 1.06, 1.46, 1.62, ro + .01, .14, TN, .8, 1); plank(-.205, .40, .05, 1.46, ro - .01, .05, TN * [1.1, .85, .75], .2, 1, -.41); plank(.205, .40, .05, 1.46, ro - .01, .05, TN * [1.1, .85, .75], .65, 1, .41); plank(0, 1.0, -.02, .09, ro + .03, .14, TN * .7, .3)
     # откинутая кошма дымового круга
     x = sm(.95, 1., t)
     if x > 0: k1 = 70; gx, gy = np.meshgrid(np.linspace(-.80, -.80 + 1.0 * x, k1), np.linspace(-.75, .75, k1)); gz = ZT + .16 + .24 * np.clip(1 - (gx ** 2 + gy ** 2) / .5, 0, 1) + .04 * fbm(np.stack([gx * 5, gy * 5, gx * 0], -1).reshape(-1, 3)).reshape(k1, k1) - .25 * np.clip(np.hypot(gx, gy) - .6, 0, 1); grid(np.stack([gx, gy, gz], -1) + C0, np.tile(cream * .8, (k1, k1, 1)), mat)
-    f = ground((.12, .10, .05)); f.visible_camera = True; f.is_shadow_catcher = True
+def frame(i, t):
+    sc = scene(SPP); yurt(t); f = ground((.12, .10, .05)); f.visible_camera = True; f.is_shadow_catcher = True
     card(sc, -5.5, 6.3, -.75, 4.15, DIST, 1.6, PX); shoot(sc, f'{OUT}/{i:02d}', 36, -106)
 for i in WANT: frame(i, i / (NF - 1))
