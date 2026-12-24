@@ -28,6 +28,9 @@ export function createWater(kit: Real, uniforms: Record<string, IUniform>, deep:
       vec3 sky = uNight < .999 ? vista(r, 1. - min(uCalm*4., 1.), lod) : vec3(0.);
       /* дорожка солнца: блеск отдельных волн */
       float s = max(dot(r, uSun), 0.), tight = mix(9000., 700., clamp(amp*18., 0., 1.)); sky += uLight*pow(s, tight)*tight*.012*uCalm*(1. - uNight);
+      vec2 sh = normalize(uSun.xz); float side = dot(normalize(v.xz), vec2(-sh.y, sh.x)), low = -v.y;
+      float sparkle = smoothstep(.62, .95, vn(q*vec2(1.7, 3.6)*(1. + 6./(d + 2.)) + vec2(uTime*.7, -uTime*1.1))*.6 + vn(q*vec2(5.3, 9.) - uTime*1.6)*.55);
+      sky += uLight*(step(0., dot(v.xz, sh)))*exp(-side*side*mix(1500., 160., clamp(low*3., 0., 1.)))*exp(-pow((low - uSun.y)/.13, 2.))*(sparkle*7. + .35)*uCalm*(1. - uNight);
       if(uNight > .001) sky = mix(sky, dark(r, lod*.6), uNight);
       vec2 uv = vP.xy/vP.w*.5 + .5; uv += vec2(n.x, n.z*2.2)*clamp(6./(d + 4.), .12, .8)*.9;
       vec4 o = texture2D(uMirror, clamp(uv, .001, .999)); sky = sky*(1. - o.a) + o.rgb;

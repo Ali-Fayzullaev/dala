@@ -44,7 +44,7 @@ export function createBackdrop(kit: Real) {
 }
 
 /** Земля под травой: фототекстура, дальше цвет переходит в сплошную траву. */
-export function createLand(kit: Real, groundAt: (x: number, z: number) => number) {
+export function createLand(kit: Real, groundAt: (x: number, z: number) => number, soil = 0.85) {
   const xs: number[] = []
   for (let x = 0, d = 0.5; x < 420; x += d, d *= 1.04) {
     if (x) xs.unshift(-x)
@@ -79,7 +79,7 @@ export function createLand(kit: Real, groundAt: (x: number, z: number) => number
       float far_ = smoothstep(14., 70., d);
       float patch_ = fbm(vW.xz*vec2(.05,.09) + 4.);
       vec3 grass = mix(vec3(.080,.078,.034), vec3(.185,.150,.078), smoothstep(.3,.7,patch_))*mix(.45, 1.35, fbm(vW.xz*vec2(.35,.55)));
-      alb = mix(alb*.85, grass, far_);
+      alb = mix(alb*${soil.toFixed(2)}, grass, far_);
       float vis = sunAt(vW + vec3(0.,.25,0.));
       float dl = max(dot(n, uSun) + hump*.16*(1.-far_), 0.);
       /* под травой темно: небо видно сквозь стебли, солнце почти не достаёт */

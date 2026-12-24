@@ -52,14 +52,18 @@ export type Plan = {
   fringe?: readonly [number, number, number]
   /** Где траве расти нельзя: вода, тропа. */
   bare?: (x: number, z: number) => boolean
+  /** Где трава низкая: доля роста. */
+  trim?: (x: number, z: number) => number
   /** Доля ковыля: больше порог, меньше ковыля. */
   stipa?: number
+  /** Сколько прямого солнца видно не на просвет: выше, когда солнце сбоку или за спиной. */
+  face?: number
 }
 type Tuft = { x: number; z: number; size: number; tile: number; seed: number }
 
 /** Расстановка: ковыль растёт пятнами, между ними типчак, полынь, сухостой, проплешины с камнями. */
 async function sow(density: number, plan: Plan) {
-  const { half, yurts = [], fringe, bare: closed, stipa = 0.56 } = plan
+  const { half, yurts = [], fringe, bare: closed, trim, stipa = 0.56 } = plan
   const rnd = random(77)
   const out: Tuft[] = []
   const pick = (a: number[]) => a[Math.floor(rnd() * a.length)]!
@@ -92,6 +96,11 @@ async function sow(density: number, plan: Plan) {
       }
       // у юрт трава вытоптана
       const worn = Math.min(9, ...yurts.map((y) => Math.hypot((x - y.x) / 6.5, (z - y.z - 3) / 7)))
+      const cut = trim?.(x, z) ?? 1
+      if (cut < 1) {
+        s *= cut
+        if (tile > 13 || tile < 6) tile = pick(LOW)
+      }
       if (worn < 1) {
         s *= 0.35 + 0.5 * worn
         if (tile > 13) continue
@@ -135,7 +144,7 @@ void main(){
 }`
 const FRAG = /* glsl */ `
 varying vec3 vW; varying vec4 vI; varying vec2 vU; varying vec4 vR; varying float vVis;
-uniform sampler2D uA, uS;
+uniform sampler2D uA, uS; uniform float uFace;
 void main(){
   float stone = step(1.5, vI.x), t = vI.x - 2.*stone, d = vI.w, r = vI.z;
   /* стебли внутри куста дрожат вразнобой */
@@ -159,7 +168,7 @@ void main(){
   vec3 v = normalize(vW - cameraPosition); float back = pow(max(dot(normalize(v*vec3(1.,.4,1.)), normalize(uSun*vec3(1.,.4,1.))), 0.), 5.);
   /* у камней острый блик на рёбрах: они матовые, в пыли */
   A *= 1. + 1.1*stone; S *= 1. - .84*stone;
-  vec3 c = A*tint*uAmb*sky*.72 + S*tint*uLight*open*vVis*(.13 + .95*back)*(.7 + .6*vI.y);
+  vec3 c = A*tint*uAmb*sky*.72 + S*tint*uLight*open*vVis*(uFace + .95*back)*(.7 + .6*vI.y);
   gl_FragColor = vec4(air(c, vW, 1.)*a.a, a.a);
 }`
 
@@ -171,7 +180,7 @@ export async function createMeadow(kit: Real, density: number, plan: Plan) {
   const m = kit.make(
     VERT,
     /* glsl */ `float textureQueryLod_(vec2 uv){ vec2 p = uv*vec2(TEX); vec2 a = dFdx(p), b = dFdy(p); return .5*log2(max(max(dot(a,a), dot(b,b)), 1e-8)); }`.replace('TEX', `${(kit.pics['grass-a']!.image as ImageBitmap).width}., ${(kit.pics['grass-a']!.image as ImageBitmap).height}.`) + FRAG,
-    { uA: { value: kit.pics['grass-a']! }, uS: { value: kit.pics['grass-s0']! }, uKeep: keep, uPtr: ptr },
+    { uA: { value: kit.pics['grass-a']! }, uS: { value: kit.pics['grass-s0']! }, uKeep: keep, uPtr: ptr, uFace: { value: plan.face ?? 0.13 } },
   )
   const cuts = [-Infinity, ...plan.cuts, Infinity]
   const groundAt = plan.ground

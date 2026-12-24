@@ -3,7 +3,7 @@ import { Uniform, Vector3, type Texture, type PerspectiveCamera } from 'three'
 import { curve } from '@/scene/progress'
 
 /** Последний кадр захода: дальше беркут летит крупной картинкой. */
-export const WING = { from: 0.268, to: 0.29, gain: 2, amb: [1.0, 1.1, 1.35], sun: [7, 5.4, 3.7] }
+export const WING = { from: 0.268, to: 0.29, gain: 2, amb: [2.6, 2.5, 2.7], sun: [12, 9.4, 6.6] }
 /** Середина птицы в метрах от камеры: вправо, вверх, вперёд. Крупное место крыла закрывает весь кадр на середине. */
 const K = [0, 0.28, 0.5, 0.66, 0.85, 1]
 const X = [-2.5, -0.95, 0.12, 0.62, 1.5, 3]
@@ -60,7 +60,7 @@ export class WingEffect extends Effect {
     if (!on) return false
     this.uniforms.get('tall')!.value = Math.tan((cam.fov * Math.PI) / 360)
     this.uniforms.get('at')!.value.set(...wingAt(k))
-    this.uniforms.get('was')!.value.set(...wingAt(k - 0.03))
+    this.uniforms.get('was')!.value.set(...wingAt(k - 0.011))
     return true
   }
 }

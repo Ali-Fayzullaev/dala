@@ -143,19 +143,19 @@ export function createHerd(kit: Real, o: Options) {
         for(int j=0;j<3;j++){
           float beat = vF.y*2. + float(j)*.37, id = floor(beat) + float(j)*17. + vF.x, t = fract(beat)*.62;
           vec2 o = vec2(mix(-1., .9, h21(vec2(id, 3.))) + t*1.9, 0.);
-          for(int i=0;i<12;i++){
+          for(int i=0;i<20;i++){
             float n = float(i); vec2 r = vec2(h21(vec2(id, n)), h21(vec2(n, id + 7.)));
             vec2 v = vec2(mix(-2.1, 1.3, r.x), mix(1.4, 5.0, r.y*r.y)), c = o + v*t - vec2(0., 4.9*t*t), d = q - c;
             /* капля вытянута по скорости */
-            vec2 w = normalize(v - vec2(0., 9.8*t)); d = vec2(dot(d, w)*.38, dot(d, vec2(-w.y, w.x)));
-            float s = mix(.007, .026, r.x*r.y);
+            vec2 w = normalize(v - vec2(0., 9.8*t)); d = vec2(dot(d, w)*.55, dot(d, vec2(-w.y, w.x)));
+            float s = mix(.006, .019, r.x*r.y);
             beads += exp(-dot(d, d)/(s*s))*step(0., c.y)*(1. - t*1.1);
           }
           vec2 m = (q - o - vec2(-.2, .18 + t*.9))/vec2(.55 + t*.9, .26 + t*.8);
           fog += exp(-dot(m, m)*1.7)*(1. - t/.62)*fbm(q*3.4 + id - vec2(0., t*3.));
         }
         vec3 v = normalize(vW - cameraPosition); float back = pow(max(dot(v, uSun), 0.), 6.);
-        float a = min(fog*.62*smoothstep(0., .12, vU.y + .06) + beads*.8, .92);
+        float a = min(fog*.85*smoothstep(0., .12, vU.y + .06) + beads*1.1, .92);
         vec3 c = vec3(.85)*(uAmb*.8 + uLight*(.12 + .85*back)*(1. + 1.6*min(beads, 1.)));
         gl_FragColor = vec4(c*a, a);
       }`,

@@ -1,10 +1,15 @@
-import { Mesh, Scene, Vector3, type PerspectiveCamera } from 'three'
-import { CROSS } from '@/scene/progress'
+import { Mesh, PlaneGeometry, Scene, Vector3, type IUniform, type PerspectiveCamera } from 'three'
+import { chosen, CROSS, curve, step } from '@/scene/progress'
 import { loadData, loadPictures } from './assets'
-import { createReal } from './kit'
+import { createCamp } from './camp'
+import { createFire, flicker } from './fire'
+import { createHome } from './home'
+import { createReal, type Real } from './kit'
 import { DEEP, LAKE_FILES, tallTune, TURN } from './lake'
 import { createRig } from './rig'
 import type { Shot } from './shot'
+import { FIRE, SHORE, shoreAt } from './shore'
+import { createTiger, fireLit } from './tiger'
 import { createDark, createStars, vistaUniforms } from './vista'
 import { createWater } from './water'
 
@@ -19,13 +24,37 @@ const KEYS = [
   [0.815, 9, 1.8, -449, 17, 12, 47, 0],
   [0.84, 12, 1.8, -456, 22, 1.5, 46, 0],
   [0.866, 17, 1.7, -465, 25, 0, 46, 0],
-  [0.892, 23, 1.6, -472.7, 34, 0.5, 50, 0],
+  [0.892, 22.7, 1.62, -473.6, 35, 0.5, 50, 0],
+  [0.912, 25.4, 1.45, -476.7, 35.5, 1, 56, 0],
+  [0.934, 27.4, 1.12, -479.72, 35.5, 9, 65, 0],
+  [1, 27.47, 1.09, -479.86, 35.5, 11, 66, 0],
 ]
+
+/** Очажные камни и поленья: свет неба и свет огня сняты отдельно. */
+function createPit(kit: Real, floor: number, fire: IUniform<number>) {
+  const m = kit.make(
+    /* glsl */ `varying vec2 vU; void main(){
+      vec3 at = vec3(${FIRE.x.toFixed(2)}, ${floor.toFixed(3)}, ${FIRE.z.toFixed(2)}), to = cameraPosition - at; to.y = 0.; vec3 r = normalize(vec3(to.z, 0., -to.x));
+      vU = vec2(uv.x, 1. - uv.y); gl_Position = projectionMatrix*viewMatrix*vec4(at + r*position.x*3.2 + vec3(0., .225 + position.y*1.05, 0.), 1.);
+    }`,
+    /* glsl */ `varying vec2 vU; uniform sampler2D uA, uS; uniform float uFire;
+    void main(){ vec4 a = texture2D(uA, vU); if(a.a < .004) discard;
+      gl_FragColor = vec4((toLin(a.rgb)*uAmb + toLin(texture2D(uS, vU).rgb)*3.*vec3(1.,.44,.14)*uFire*2.6)*a.a, a.a); }`,
+    { uA: { value: kit.pics['pit-a']! }, uS: { value: kit.pics['pit-s0']! }, uFire: fire },
+  )
+  const mesh = new Mesh(new PlaneGeometry(1, 1), m)
+  mesh.frustumCulled = false
+  return mesh
+}
 
 /** Ночь у озера. */
 export async function createNight(camera: PerspectiveCamera, phone: boolean): Promise<Shot> {
-  const [pics, data] = await Promise.all([loadPictures(LAKE_FILES, phone), loadData('stars.bin')])
-  const kit = createReal({ ...pics, sky: pics['sky-sun'] }, { ground: 'float ground(vec2 q){ return 0.; }', shade: 'float sunAt(vec3 p){ return 1.; }' })
+  const [pics, data, depth] = await Promise.all([
+    loadPictures({ ...LAKE_FILES, fire: 0.06, 'pit-a': 0.01, 'pit-s0': 0.01, 'room-f': 0.4, 'room-a': 0.06, 'room-g': 0.03, 'home-a': 0.12, 'home-f': 0.03 }, phone),
+    loadData('stars.bin'),
+    loadData('room.bin'),
+  ])
+  const kit = createReal({ ...pics, sky: pics['sky-sun'] }, { ground: SHORE, shade: 'float sunAt(vec3 p){ return 1.; }' })
   const scene = new Scene()
   const look = { ridge: 'mnt', shade: 'mnt', row: { value: 0 }, turn: TURN, dim: { value: new Vector3(1, 1, 0) } }
   const deep = { value: DEEP }
@@ -36,7 +65,23 @@ export async function createNight(camera: PerspectiveCamera, phone: boolean): Pr
   const stars = await createStars(kit, data, look, 1)
   stars.show.value = 1
   scene.add(stars.mesh)
-  const rig = createRig(KEYS, { mirror: true, still: (p) => Math.min(1, Math.abs(p - CROSS) / 0.03) })
+  const camp = await createCamp(kit, phone, false)
+  scene.add(...camp.meshes)
+  const home = createHome(kit, depth)
+  scene.add(...home.meshes)
+  const tiger = await createTiger(kit)
+  scene.add(tiger.root)
+  const floor = shoreAt(FIRE.x, FIRE.z)
+  const pit = createPit(kit, floor, camp.fire)
+  const blaze = { value: 0 }
+  const fire = createFire(kit, new Vector3(FIRE.x, floor + 0.08, FIRE.z), 1.35, blaze)
+  ;[pit, ...fire].forEach((m, i) => {
+    m.renderOrder = 244 + i
+    m.layers.enable(1)
+    scene.add(m)
+  })
+  let height = 768
+  const rig = createRig(KEYS, { mirror: true, floor: (x, z) => (z < -462 ? shoreAt(x, z) * 0.5 : 0), still: (p) => Math.min(1, Math.abs(p - CROSS) / 0.03) })
   scene.updateMatrixWorld(true)
   return {
     scene,
@@ -44,16 +89,28 @@ export async function createNight(camera: PerspectiveCamera, phone: boolean): Pr
       rig(camera, p, time, tallTune(camera, p))
       kit.shared.uTime.value = time
       kit.shared.uMist.value = 0.5
+      kit.shared.uAmb.value.set(0.036, 0.054, 0.098)
+      const lit = fireLit(p)
+      blaze.value = lit * flicker(time)
+      camp.fire.value = lit * flicker(time) * 0.6
+      camp.update(chosen.i, 0.12)
+      home.update(p, time, lit)
+      tiger.update(p, time, height, floor, camera.aspect)
+      // у огня глаз привыкает к свету
+      stars.show.value = 1 - 0.55 * step(0.87, 0.92, p)
       water.calm.value = Math.min(1, Math.max(0, (p - CROSS) / 0.05))
-      return { exposure: 2.6 }
+      return { exposure: curve([CROSS, 0.84, 0.9, 1], [2.6, 2.4, 1.9, 1.75], p) }
     },
     before: (gl) => water.reflect(gl, scene, camera),
     resize(w, h) {
       water.resize(w, h)
       stars.px.value = h
+      height = h
     },
     dispose() {
       water.dispose()
+      camp.dispose()
+      tiger.dispose()
       scene.children.forEach((o) => o instanceof Mesh && o.geometry.dispose())
       kit.dispose()
     },

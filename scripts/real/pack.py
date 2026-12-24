@@ -90,3 +90,20 @@ if 'build' in what:
     print('ярче всего', np.percentile(T[..., :3], 99.9)); one(np.clip(T, 0, None), 'build', 70, 6.)
 if 'cow' in what:
     amb, sun = np.array([1.15, 1.25, 1.5]), np.array([8., 7.1, 5.6]); one(np.hstack([resize(lit(f'{SRC}/cow/{k}', amb, sun), 512, 304) for k in (0, 1)]), 'cow', 78, 6.)
+if 'fire' in what:
+    W, H, n, x = 224, 373, 40, 5; F = [np.clip(resize(load(f'{SRC}/fire/{40 + 2 * k:03d}.exr')[..., :3], W, H), 0, None) for k in range(n + x)]
+    for k in range(x): F[k] = F[k] * ((k + 1) / (x + 1)) + F[n + k] * (1 - (k + 1) / (x + 1))
+    T = np.zeros((H * 5, W * 8, 3), np.float32)
+    for k in range(n): T[k // 8 * H:(k // 8 + 1) * H, k % 8 * W:(k % 8 + 1) * W] = F[k]
+    save(Image.fromarray(q8(np.sqrt(T / 8.))), 'fire', 84)
+    a, f = load(f'{SRC}/fire/pit_a.exr'), load(f'{SRC}/fire/pit_f.exr'); h, w = a.shape[:2]; Y, X = np.mgrid[0:h, 0:w]; x_ = X / w * 3.2 - 1.6; y_ = .75 - Y / h * 1.05; depth = np.clip((y_ + .30) / .42, 0, 1); m = np.clip(1.5 - np.hypot(x_ / 1.5, 0), 0, 1); r = np.hypot(x_ / 1.35, (y_ + .045) / .20); stone = np.hypot(x_ / .86, (y_ - .02) / .40) < 1; al = np.where(stone, 1, np.clip(1.7 - 1.7 * r, 0, 1)) * a[..., 3]
+    a = np.dstack([a[..., :3] * al[..., None], al]); f = np.dstack([f[..., :3] * al[..., None], al]); print('огонь', np.percentile(f[..., :3], 99.5)); pair(a.astype(np.float32), (f / np.array([3, 3, 3, 1])).astype(np.float32), 'pit', 80, 80)
+if 'room' in what:
+    a, f, g, d = [load(f'{SRC}/home_in_{k}.exr') for k in 'afgd']; f[..., :3] = np.minimum(f[..., :3], 12); g[..., :3] = np.minimum(g[..., :3], 12); al = np.clip(a[..., 3], 0, 1); print('даль', np.percentile(d[..., 0], [1, 50, 99]), 'огонь', np.percentile(f[..., :3], [50, 99, 99.9]), 'небо', np.percentile(a[..., :3], [50, 99, 99.9]), 'дыра', (al < .5).mean())
+    lum = lambda c: c @ np.array([.3, .59, .11]); G = 3.; rat = np.clip(np.asarray(Image.fromarray((lum(g[..., :3]) / np.maximum(lum(f[..., :3]), 1e-3)).astype(np.float32)).resize((600, 488), Image.BOX)) / 2, 0, 1)
+    save(Image.fromarray(np.dstack([q8(srgb(np.clip(f[..., :3] / G, 0, 1))), q8(al)]), 'RGBA'), 'room-f', 82, 90)
+    save(Image.fromarray(q8(srgb(np.clip(resize(a[..., :3], 1200, 975) / .35, 0, 1)))), 'room-a', 80); save(Image.fromarray(q8(rat), 'L'), 'room-g', 84, 90, 1)
+    D = d[..., 0] / np.maximum(d[..., 3], 1e-3); D = np.asarray(Image.fromarray(np.where(al > .5, D, 4.).astype(np.float32)).resize((200, 163), Image.BOX)); np.uint16(np.clip(D / 8, 0, 1) * 65535).tofile(f'{OUT}/room.bin'); print('сетка', D.min(), D.max())
+if 'home' in what:
+    a, f, g = [load(f'{SRC}/home_out_{k}.exr') for k in 'afg']; print('снаружи огонь', np.percentile(f[..., :3], [50, 99, 99.9]), 'небо', np.percentile(a[..., :3], [50, 99])); f[..., :3] = (np.minimum(f[..., :3], 12) + np.minimum(g[..., :3], 12)) / 2; A, F, al = split(a, np.dstack([f[..., :3] / 3, f[..., 3]]))
+    save(Image.fromarray(np.dstack([q8(srgb(A)), q8(al)]), 'RGBA'), 'home-a', 80, 90); save(Image.fromarray(q8(srgb(np.clip(F, 0, 1)))), 'home-f', 84)

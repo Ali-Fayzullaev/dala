@@ -5,7 +5,7 @@ import { YURT_BOX } from './place'
 import { CAMP_YURTS, FIRE, shoreAt } from './shore'
 
 /** Коса с лагерем: земля, трава, три юрты с тёплым светом изнутри. Видна и на закате, и ночью. */
-export async function createCamp(kit: Real, phone: boolean) {
+export async function createCamp(kit: Real, phone: boolean, home = true) {
   const meshes: Mesh[] = []
   const put = (m: Mesh, order: number, mirror = true) => {
     m.renderOrder = order
@@ -63,9 +63,12 @@ export async function createCamp(kit: Real, phone: boolean) {
   const grass = await createMeadow(kit, phone ? 0.4 : 0.8, plan)
   grass.layers.forEach((m, i) => put(m, 210 + i * 10))
   CAMP_YURTS.forEach((y, i) => {
+    // ночью первая юрта стоит настоящая, с открытой дверью
+    if (!i && !home) return
     const m = kit.make(
       /* glsl */ `varying vec3 vW; varying vec2 vU; void main(){ vU = vec2(uv.x, 1. - uv.y); vec4 w = modelMatrix*vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
       /* glsl */ `varying vec3 vW; varying vec2 vU; uniform sampler2D uA, uS; uniform float uWarm, uGlow, uFire;
+      void main(){
         vec2 uv = vec2((vU.x*.996 + .002 + ${y.k}.)*.5, vU.y); vec4 a = texture2D(uA, uv); if(a.a < .004) discard;
         vec3 alb = toLin(a.rgb);
         vec3 c = alb*uAmb*.95 + toLin(texture2D(uS, uv).rgb)*uLight*1.9;

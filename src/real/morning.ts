@@ -46,7 +46,7 @@ const CUTS = [-150, -80, -48, -34, -27, SEAT.z - 0.16, SEAT.z + 0.3, -17]
 const PLAN: Plan = {
   ground: groundAt,
   belts: [
-    [7, -30, 10.5, 0, 0.86],
+    [7, -30, 15, 0.03, 0.8],
     [-30, -52, 4.2, 0.15, 0.95],
     [-52, -95, 1.7, 0.5, 1],
     [-95, -180, 0.8, 0.85, 1.1],
@@ -56,8 +56,15 @@ const PLAN: Plan = {
   cuts: CUTS,
   near: 4,
   // перед зайцем травы меньше: его видно целиком
-  bare: (x, z) => Math.hypot((x - SEAT.x + 0.3) / 0.75, (z - SEAT.z - 0.55) / 0.75) < 1 || (Math.abs(x - 1.75 - (z + 18) * -0.17) < 0.32 && z > SEAT.z && z < -17.6),
-  stipa: 0.6,
+  bare: (x, z) => Math.hypot((x - SEAT.x) / 0.45, (z - SEAT.z - 0.35) / 0.4) < 1,
+  trim: (x, z) => {
+    // просвет от камеры к зайцу и дальше по его следу
+    const near = z > SEAT.z - 0.3 ? Math.abs(x - SEAT.x + (z - SEAT.z) * 0.4) / (0.55 + (z - SEAT.z) * 0.06) : 9
+    const away = z <= SEAT.z ? Math.abs(x - SEAT.x + (z - SEAT.z) * 0.62) / 0.9 : 9
+    return Math.min(1, 0.3 + 0.7 * Math.max(0, Math.min(near, z > -30 ? away : 9) - 0.7) * 2)
+  },
+  stipa: 0.52,
+  face: 0.34,
 }
 const STRIDE = 2.3
 const SPEED = 9.5
@@ -69,9 +76,9 @@ export async function createMorning(camera: PerspectiveCamera, phone: boolean): 
   const bird = new Vector3(0, 0, 0)
   Object.assign(kit.shared, { uBird: { value: bird } })
   const scene = new Scene()
-  const look = { ridge: 'mnt', shade: 'noon', row: { value: 0 }, turn: new Vector2(1, 0.52), dim: { value: new Vector3(0.62, 0.8, 0.12) } }
+  const look = { ridge: 'mnt', shade: 'noon', row: { value: 0 }, turn: new Vector2(1, 0.24), dim: { value: new Vector3(0.62, 0.8, 0.12) } }
   scene.add(createVista(kit, look))
-  const land = createLand(kit, groundAt)
+  const land = createLand(kit, groundAt, 1.7)
   land.renderOrder = -5
   scene.add(land)
   const meadow = await createMeadow(kit, phone ? 0.42 : 1, PLAN)
@@ -79,7 +86,7 @@ export async function createMorning(camera: PerspectiveCamera, phone: boolean): 
   const mist = createMist(kit, -140, 7, 0.22)
   mist.renderOrder = 6
   scene.add(mist)
-  const hare = createSprite(kit, { atlas: 'hare', cols: 4, rows: 6, w: 1.1, h: 0.62, gain: 2, upright: true, sun: 1.15, rim: 0.5 })
+  const hare = createSprite(kit, { atlas: 'hare', cols: 4, rows: 6, w: 1.1, h: 0.62, gain: 2, upright: true, amb: 2, sun: 2.2, rim: 0.35 })
   const eagle = createSprite(kit, { atlas: 'eagle', cols: 6, rows: 5, w: 2.7, h: 2.7, gain: 2, amb: 1, sun: 1 })
   eagle.mesh.renderOrder = 95
   scene.add(hare.mesh, eagle.mesh)
@@ -102,14 +109,14 @@ export async function createMorning(camera: PerspectiveCamera, phone: boolean): 
     // первые мгновения прыжок набирает скорость, потом ровный бег с петлёй вправо
     const s = SPEED * (dash - 0.35 * (1 - Math.exp(-dash / 0.35)))
     const turn = Math.min(1, s / 26)
-    const x = SEAT.x + s * lerp(0.86, 0.62, turn)
-    const z = SEAT.z - s * lerp(0.42, 0.72, turn)
+    const x = SEAT.x + s * lerp(0.62, 0.3, turn)
+    const z = SEAT.z - s * lerp(0.7, 0.95, turn)
     const c = hare.cell
     if (run <= 0) {
       const chew = p < 0.183 ? 0.35 * (0.5 + 0.5 * Math.sin(time * 5.2)) * (Math.sin(time * 0.7) > -0.2 ? 1 : 0) : 0
       const k = p < 0.196 ? curve([0.18, 0.1845, 0.1885, 0.193], [0, 2, 4, 5], p) + chew : curve([0.196, 0.2025], [5, 7], p)
       const i = Math.min(6, Math.floor(k))
-      c.set(i, i + 1, k - i, shown)
+      c.set(i, i + 1, step(0.35, 0.65, k - i), shown)
       hare.blur.set(0, 0)
     } else {
       const k = ((s / STRIDE + 0.12) % 1) * 16
@@ -126,7 +133,7 @@ export async function createMorning(camera: PerspectiveCamera, phone: boolean): 
     // круг в вышине
     const h = time * 0.42
     const R = 13
-    const far = a.set(12 + R * Math.sin(h - Math.PI / 2), 25 + Math.sin(time * 0.3) * 0.6, -88 - R * Math.cos(h - Math.PI / 2))
+    const far = a.set(33 + R * Math.sin(h - Math.PI / 2), 25 + Math.sin(time * 0.3) * 0.6, -88 - R * Math.cos(h - Math.PI / 2))
     // заход: точки в осях камеры, конец совпадает с крупной картинкой крыла
     const u = clamp01((p - 0.236) / (WING.from - 0.236))
     const [wx, wy, wz] = wingAt(0)
@@ -172,7 +179,7 @@ export async function createMorning(camera: PerspectiveCamera, phone: boolean): 
       meadow.touch(camera, dt)
       moveHare(p, time, dt)
       moveEagle(p, time)
-      return { exposure: 0.42 }
+      return { exposure: 0.62 }
     },
     setLevel: (n) => meadow.thin([1, 0.66, 0.4][n]!),
     dispose() {

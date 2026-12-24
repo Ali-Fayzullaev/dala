@@ -64,7 +64,7 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
   const ray = new Vector3()
   const dazzle = (p: number) => {
     const before = p < DUSK
-    const k = before ? step(0.434, DUSK, p) : 1 - step(DUSK, 0.476, p)
+    const k = before ? step(0.434, DUSK, p) : 1 - step(DUSK - 0.003, 0.472, p)
     if (k <= 0) return film.flood(0.5, 0.5, 0, 1)
     if (before) ray.set(-0.55 + 0.5 * k, 0.9, 0)
     else {
@@ -72,7 +72,7 @@ export async function createDirector(gl: WebGLRenderer, camera: PerspectiveCamer
       ray.x = ray.x * 0.5 + 0.5
       ray.y = ray.y * 0.5 + 0.5
     }
-    film.flood(ray.x, ray.y, 26 * k ** 2.4, 3.2 - 2.9 * k)
+    film.flood(ray.x, ray.y, 3.6 * k ** 1.6, 3.2 - 2.9 * k)
   }
 
   const aim = (shot: Shot, time: number, dt: number) => {

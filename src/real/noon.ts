@@ -54,7 +54,7 @@ const KEYS = [
 const PLAN: Plan = {
   ground: groundAt,
   belts: [
-    [0, -26, 9, 0.02, 0.8],
+    [0, -26, 13, 0.03, 0.72],
     [-26, -52, 4, 0.2, 0.85],
     [-52, -95, 1.7, 0.5, 0.95],
     [-95, -180, 0.8, 0.85, 1.1],
@@ -64,7 +64,8 @@ const PLAN: Plan = {
   cuts: [-150, CAMP[1]!.z, CAMP[2]!.z, CAMP[0]!.z, -52, YARD.z - 0.4, -24, -16],
   near: 6,
   yurts: [YARD, ...CAMP],
-  stipa: 0.66,
+  stipa: 0.6,
+  face: 0.6,
   // сложенный войлок лежит на вытоптанной земле
   bare: (x, z) => Math.abs(z - YARD.z - 0.8) < 2.4 && Math.abs(x - YARD.x - 0.4) < 6.4,
 }
@@ -79,7 +80,7 @@ export async function createNoon(camera: PerspectiveCamera, phone: boolean): Pro
     scene.add(m)
   }
   put(createVista(kit, { ridge: 'mnt', shade: 'noon', row: { value: 1 }, turn: new Vector2(1, 0.3), dim: { value: new Vector3(0.9, 0.9, 0.05) } }), -10)
-  put(createLand(kit, groundAt), -5)
+  put(createLand(kit, groundAt, 1.5), -5)
   const meadow = await createMeadow(kit, phone ? 0.42 : 1, PLAN)
   scene.add(...meadow.layers)
   const sheet = { pic: 'build', cols: 6, rows: 8, w: BOX.w, h: BOX.h, gain: 6 }
@@ -113,7 +114,7 @@ export async function createNoon(camera: PerspectiveCamera, phone: boolean): Pro
       yurt.cell.set(i, i + 1, step(0.25, 0.75, k - i), 1)
       meadow.cull(camera.position.z)
       meadow.touch(camera, dt)
-      return { exposure: 0.3 }
+      return { exposure: 0.36 }
     },
     setLevel: (n) => meadow.thin([1, 0.66, 0.4][n]!),
     dispose() {

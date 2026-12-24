@@ -266,7 +266,8 @@ footer {
   visibility: hidden;
   left: var(--edge);
   top: 14svh;
-  color: #14304a;
+  color: #fbf4e6;
+  text-shadow: 0 0 1.4rem rgb(18 40 72 / 0.55);
   font-size: clamp(1.6rem, 2.9vw, 2.8rem);
   line-height: 1.16;
 }

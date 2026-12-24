@@ -29,8 +29,8 @@ const KEYS = [
 const REEDS: Plan = {
   ground: shoreAt,
   belts: [
-    [-396, -407, 16, 0.02, 1.05],
-    [-404, -408.4, 14, 0, 1.45],
+    [-396, -407, 22, 0.05, 1.05],
+    [-403, -408.6, 26, 0, 1.5],
   ],
   half: (z) => 9 + (-396 - z) * 1.1,
   cuts: [-405],
@@ -68,7 +68,7 @@ export async function createLake(camera: PerspectiveCamera, phone: boolean): Pro
   reeds.layers.forEach((m, i) => (m.renderOrder = 400 + i * 10))
   scene.add(...reeds.layers)
   const clock = { value: 0 }
-  const herd = createHerd(kit, { atlas: 'gallop', cols: 5, rows: 4, list: HERD, way: { from: 34, length: 400, shift: 0 }, spray: true, clock })
+  const herd = createHerd(kit, { atlas: 'gallop', cols: 5, rows: 4, list: HERD, way: { from: 25, length: 400, shift: 0 }, spray: true, clock })
   herd.forEach((m, i) => {
     m.renderOrder = 300 + i
     m.layers.enable(1)

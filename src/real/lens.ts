@@ -23,7 +23,7 @@ export class FilmEffect extends Effect {
         float under = (1. - smoothstep(.20, .42, uv.y))*(aspect < 1. ? 1. : 1. - smoothstep(.42, .72, uv.x));
         c *= 1. - .62*hush*under;
         /* солнце бьёт в объектив: свет растекается от него по кадру */
-        if(flood.z > 0.){ float r = length((uv - flood.xy)*vec2(aspect, 1.)); c = c*(1. + flood.z*.35) + vec3(1.,.80,.54)*flood.z*(exp(-r*flood.w) + .12*flood.z*.1); }
+        if(flood.z > 0.){ float r = length((uv - flood.xy)*vec2(aspect, 1.)); c = c*(1. + flood.z*.35) + vec3(1.,.70,.36)*flood.z*(exp(-r*flood.w) + .12*flood.z*.1); }
         c = AgXToneMapping(c);
         vec3 s = pow(max(c, 0.), vec3(1./2.2));
         /* печать: чуть плотнее тени, цвет вернуть после AgX */

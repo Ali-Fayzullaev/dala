@@ -9,8 +9,9 @@ vec4 ridges(vec3 d, vec3 amb, vec3 sun, float lod){
   /* uTurn: зеркальный хребет и поворот панорамы */
   vec2 uv = vec2((az*uTurn.x + uTurn.y)/2.0944 + .5, (.418879 - el)/.445059);
   if(uv.y < 0.) return vec4(0.);
-  uv = clamp(uv, vec2(.001, .0), vec2(.999, .998));
-  vec4 a = textureLod(uA, uv, lod);
+  /* за краем панорамы хребет продолжается зеркально */
+  uv.x = 1. - abs(1. - mod(uv.x, 2.)); uv = clamp(uv, vec2(.001, .0), vec2(.999, .998));
+  vec4 a = textureLod(uA, uv, lod); a.a = max(a.a, smoothstep(.013, .003, el));
   vec2 q = vec2(uv.x, clamp(uv.y, .002, .998)/3.);
   float s1 = textureLod(uS, q, lod).r, s2 = textureLod(uS, q + vec2(0., 1./3.), lod).r;
   float dist = 300.*exp(5.2983*textureLod(uS, q + vec2(0., 2./3.), 0.).r);
