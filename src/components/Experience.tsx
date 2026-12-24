@@ -4,6 +4,8 @@ import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 import { copy } from '@/content'
 import { chosen, P_END, pointer, STOPS } from '@/scene/progress'
+import { Booking } from './Booking'
+import { Replay } from './Replay'
 import { goTo, useDayScroll } from './useDayScroll'
 
 const SceneCanvas = dynamic(() => import('./SceneCanvas'), { ssr: false })
@@ -88,6 +90,16 @@ export function Experience() {
               )
             })}
           </ul>
+        </section>
+        <p className="night" data-line="night">
+          {copy.night.map((l) => (
+            <span key={l}>{l} </span>
+          ))}
+        </p>
+        <section className="hearth" id="book" data-line="hearth">
+          <h2>{copy.hearth.title}</h2>
+          <Booking />
+          <Replay />
         </section>
         <footer>{copy.concept}</footer>
       </div>

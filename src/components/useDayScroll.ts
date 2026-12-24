@@ -13,6 +13,8 @@ const LINES: Record<string, [number, number, number, number]> = {
   morning: [0.165, 0.187, 0.225, 0.243],
   day: [0.3, 0.318, 0.408, 0.428],
   stay: [0.505, 0.53, 0.597, 0.614],
+  night: [0.738, 0.755, 0.795, 0.81],
+  hearth: [0.93, 0.95, 2, 3],
 }
 /** На светлом небе меню тёмное, в остальное время светлое. */
 const BRIGHT: [number, number][] = [[0.105, 0.475]]
@@ -20,6 +22,7 @@ const BRIGHT: [number, number][] = [[0.105, 0.475]]
 let scroller: Lenis | null = null
 /** Плавно перелистывает день до нужного часа. */
 export function goTo(p: number) {
+  dispatchEvent(new Event('dala:go'))
   const end = document.documentElement.scrollHeight - innerHeight
   scroller?.scrollTo((p / P_END) * end, { duration: 1.2 + 2.6 * Math.abs(p - day.p), easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2), lock: false })
 }
@@ -52,7 +55,7 @@ export function useDayScroll() {
         const [a, b, c, d] = l
         if (a >= 0) tl.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: b - a }, a)
         else gsap.set(el, { autoAlpha: 1 })
-        tl.fromTo(el, { autoAlpha: 1 }, { autoAlpha: 0, duration: d - c, immediateRender: false }, c)
+        if (c < P_END) tl.fromTo(el, { autoAlpha: 1 }, { autoAlpha: 0, duration: d - c, immediateRender: false }, c)
       })
     })
     return () => {

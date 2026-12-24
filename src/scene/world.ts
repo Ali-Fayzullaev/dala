@@ -1,8 +1,9 @@
 import { Group, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
-import { applyCamera, look } from './camera'
+import { applyCamera, look, shoreCamera } from './camera'
 import { applyDaylight, clocks, createShared } from './daylight'
 import { createFauna } from './fauna'
 import { createGrass } from './grass'
+import { createHearth } from './hearth'
 import { createKit } from './kit'
 import { createLand } from './land'
 import { WORD } from './layout'
@@ -10,9 +11,10 @@ import { createLetters } from './letters'
 import { createMist } from './mist'
 import { createMountains, veil } from './mountains'
 import { pace } from './pace'
-import { clamp01, CROSS, day, pointer, step } from './progress'
+import { arc, clamp01, CROSS, day, pointer, replay, step } from './progress'
 import { createProps } from './props'
 import { createSky } from './sky'
+import { createTiger } from './tiger'
 import { createWater } from './water'
 import { createYurts } from './yurt'
 import { bakeGround, groundAt } from './terrain'
@@ -36,13 +38,17 @@ export async function createWorld(density: number, horses: number) {
   const fauna = await createFauna(kit, horses)
   const water = createWater(kit)
   const props = createProps(kit)
+  const hearth = createHearth(kit, yurts.ornament, yurts.homeFloor)
+  const tiger = await createTiger(kit)
   const root = new Group()
-  root.add(mountains.root, letters.root, mist.root, land.root, grass.root, yurts.root, fauna.root, props.root, water.mesh, sky)
+  root.add(mountains.root, letters.root, mist.root, land.root, grass.root, yurts.root, fauna.root, props.root, hearth.root, tiger.root, water.mesh, sky)
   // всё уже в мировых координатах, пересчитывать матрицы каждый кадр незачем
   root.updateMatrixWorld(true)
 
   const sway = { x: 0, y: 0 }
   const ray = new Vector3()
+  const held = new Vector3()
+  let height = 768
   const ptr = { x: 0, z: 0, on: 0 }
 
   /** Точка земли под курсором: короткий шаг вдоль луча. */
@@ -89,36 +95,52 @@ export async function createWorld(density: number, horses: number) {
   return {
     root,
     shared,
-    resize: (w: number, h: number) => water.resize(w, h, horses > 5),
+    resize(w: number, h: number) {
+      height = h
+      water.resize(w, h, horses > 5)
+    },
     /** Снимок зеркального мира. Делается до основного кадра и только пока озеро видно. */
     reflect(gl: WebGLRenderer, scene: Scene, cam: PerspectiveCamera) {
       if (!water.mesh.visible) return
-      const { above, below } = clocks(day.p)
+      const hour = replay.on ? arc.time(replay.s) : 0
+      const { above, below } = replay.on ? { above: hour, below: hour } : clocks(day.p)
+      const sun = replay.on ? held : undefined
       grass.root.visible = false
-      applyDaylight(shared, below)
-      water.reflect(gl, scene, cam, day.p > 0.638 && day.p < CROSS)
-      applyDaylight(shared, above)
+      applyDaylight(shared, below, sun)
+      water.reflect(gl, scene, cam, !replay.on && day.p > 0.638 && day.p < CROSS)
+      applyDaylight(shared, above, sun)
       grass.root.visible = true
     },
     update(cam: PerspectiveCamera, time: number, dt: number) {
-      const p = day.p
+      // пока человек ведёт солнце, долина живёт как на закате: табун на отмели, юрты на косе
+      const p = replay.on ? 0.575 : day.p
       const k = 1 - Math.exp(-dt * 2.6)
       sway.x += (pointer.x * pointer.on - sway.x) * k
       sway.y += (pointer.y * pointer.on - sway.y) * k
       shared.uTime.value = time
-      applyDaylight(shared, clocks(p).above)
-      water.mesh.visible = p > 0.44
+      water.mesh.visible = p > 0.44 && p < 0.925
       // к моменту перехода вода становится чистым зеркалом
       water.calm.value = p < CROSS ? 1 - step(0.632, CROSS - 0.002, p) : 1
-      applyCamera(cam, p, time, sway)
+      if (replay.on) {
+        shoreCamera(cam, time, sway)
+        // солнце встаёт точно под палец
+        const [x, y] = arc.point(replay.s)
+        held.set(x * 2 - 1, 1 - y * 2, 0.5).unproject(cam).sub(cam.position).normalize()
+        applyDaylight(shared, arc.time(replay.s), held)
+      } else {
+        applyDaylight(shared, clocks(p).above)
+        applyCamera(cam, p, time, sway)
+      }
       grass.follow(look.x, look.z, look.dx, look.dz)
       placeLetters(cam, p)
       fauna.update(cam, p, time, dt)
       yurts.update(cam, p, shared.uNight.value)
+      hearth.update(p, time)
+      tiger.update(p, time, height, hearth.camp, cam.aspect)
       touchGrass(cam, dt)
     },
     dispose() {
-      ;[land, mountains, letters, mist, grass, yurts, fauna, props, water].forEach((o) => o.dispose())
+      ;[land, mountains, letters, mist, grass, yurts, fauna, props, hearth, tiger, water].forEach((o) => o.dispose())
       sky.geometry.dispose()
       ground.dispose()
       kit.dispose()

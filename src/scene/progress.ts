@@ -20,7 +20,20 @@ export const chosen = { i: -1 }
 /** Курсор в координатах экрана от -1 до 1. on гаснет, когда курсора нет. */
 export const pointer = { x: 0, y: -0.4, on: 0 }
 /** «Прожить день ещё раз»: человек сам ведёт солнце. mix 0 обычная прокрутка, 1 ручной день. */
-export const replay = { on: false, mix: 0, t: 0.02 }
+export const replay = { on: false, mix: 0, s: 0.08 }
+
+/** Дуга солнца на экране: s от 0 (рассвет) до 1 (ночь), координаты от 0 до 1 сверху вниз. */
+export const arc = {
+  /** Высота горизонта на экране. */
+  horizon: 0.5,
+  point(s: number): [number, number] {
+    const lift = Math.sin(Math.PI * Math.min(1, s * 1.045 + 0.005))
+    return [0.1 + 0.8 * s, arc.horizon - 0.02 - lift * (arc.horizon - 0.16) + step(0.94, 1, s) * 0.12]
+  },
+  at: (x: number) => clamp01((x - 0.1) / 0.8),
+  /** Час суток для света долины. */
+  time: (s: number) => curve([0, 0.12, 0.25, 0.5, 0.72, 0.86, 0.94, 1], [0, 0.06, 0.14, 0.37, 0.48, 0.58, 0.64, 0.72], s),
+}
 
 /** Плавная кривая через точки: без изломов скорости на ключах. */
 export function curve(xs: readonly number[], ys: readonly number[], x: number) {

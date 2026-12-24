@@ -1,7 +1,7 @@
 import { Group, Vector3, type PerspectiveCamera } from 'three'
 import { createAnimal, loadVat, type Animal } from './animals'
 import type { MaterialKit } from './kit'
-import { COWS, MOUND, RIDGE, SHOAL, WATER } from './layout'
+import { COWS, MOUND, RIDGE, SHOAL, SLEEPER, WATER } from './layout'
 import { clamp01, curve, lerp, step } from './progress'
 import { createSplash } from './splash'
 import { groundAt } from './terrain'
@@ -185,6 +185,14 @@ function grazeCows(cow: Animal, time: number) {
   })
 }
 
+/** Ночь: лошадь спит стоя у двери, изредка поднимает голову. */
+function sleep(horse: Animal, time: number) {
+  const { rest, idle } = horse.clips
+  const t = (time * 0.021) % 1
+  const wake = step(0.8, 0.84, t) * (1 - step(0.92, 0.97, t))
+  horse.push({ ...SLEEPER, y: groundAt(SLEEPER.x, SLEEPER.z) - 0.02, scale: 1.12, a: rest!, pa: (time * 0.35) / rest!.sec, b: idle!, pb: (time * 0.5) / idle!.sec, mix: wake })
+}
+
 export type Fauna = Awaited<ReturnType<typeof createFauna>>
 
 export async function createFauna(kit: MaterialKit, horses: number) {
@@ -213,6 +221,7 @@ export async function createFauna(kit: MaterialKit, horses: number) {
       else reset()
       if (p > 0.135 && p < 0.262) runHare(all.hare, p, time)
       if (p > 0.225 && p < 0.29) flyEagle(all.eagle, cam, p, time)
+      if (p > 0.67 && p < 0.93) sleep(all.horse, time)
       if (p > 0.2 && p < 0.5) grazeCows(all.cow, time)
       list.forEach((a) => a.end())
     },

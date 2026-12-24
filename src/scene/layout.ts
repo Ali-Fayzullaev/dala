@@ -11,11 +11,13 @@ export const LAKE = { x: 6, z: -478, rx: 260, rz: 86 }
 /** Коса с лагерем у воды: сюда приходит ночь. */
 export const CAMP = { x: 30, z: -476 }
 /** Костёр на берегу */
-export const FIRE = { x: 21.5, z: -470.5 }
+export const FIRE = { x: 18.2, z: -473.8 }
 /** Юрта, в которую входит камера в конце, и куда смотрит её дверь (радианы, 0 — к зрителю). */
 export const HOME = { x: 29, z: -482, turn: -0.62 }
 /** Островок отдельной юрты у воды */
 const ISLET = { x: 7, z: -487 }
+/** Лошадь спит снаружи у двери, головой к костру */
+export const SLEEPER = { x: 23, z: -479.6, yaw: -1.95 }
 export type Yurt = { x: number; z: number; turn: number; s: number }
 /** Стоящие юрты: у рассветной тропы, вокруг поляны и на косе. turn — куда смотрит дверь, 0 к зрителю. */
 export const YURTS: Yurt[] = [

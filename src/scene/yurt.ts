@@ -49,7 +49,7 @@ class Sheet {
 /* ---------- войлок и дверь ---------- */
 // aK.x: 0 стена, 1 крыша, 2 дверь, 3 круг шанырака
 const SHELL_VERT = /* glsl */ `${YURT_GLSL}
-attribute vec4 aK, iPos, iEx; /* масштаб, стена, крыша, свет внутри */
+attribute vec4 aK, iPos, iEx; /* масштаб, стена, крыша, свет внутри */ uniform float uOpen;
 varying vec3 vW, vN; varying vec4 vK; varying float vGlow;
 void main(){
   vec3 p = position, n = vec3(0.,1.,0.);
@@ -78,6 +78,11 @@ void main(){
     n = normalize(vec3(sin(th)*nn.x, nn.y, cos(th)*nn.x));
   } else if(k < 2.5){
     n = vec3(aK.w, 0., 1.-abs(aK.w));
+    /* створки последней юрты распахиваются наружу перед камерой */
+    if(abs(aK.w) < .25 && distance(iPos.xz, vec2(${HOME.x.toFixed(1)}, ${HOME.z.toFixed(1)})) < .5){
+      float d = sign(aK.z - .5), a = uOpen*1.9, x = .43 - abs(p.x);
+      p.x = d*(.43 - x*cos(a)); p.z += x*sin(a); n = vec3(-d*sin(a), 0., cos(a));
+    }
     if(iEx.y < .003) p.y = -4.;
   } else {
     n = normalize(vec3(position.x, .7, position.z));
@@ -148,8 +153,12 @@ void main(){
   float back = pow(max(dot(r, uSun), 0.), 3.)*uDisc;
   float fres = rimLight(n, r, 2.6);
   col += uLight*mask*(alb*back*.32 + fres*back*.55);
-  float lamp = vGlow*(k < .5 ? mix(1., .45, v)*mix(1.,thin,.8) : k < 1.5 ? mix(.62,.95,v)*(.8+.2*thin) : thin);
-  col += alb*vec3(2.5, .98, .30)*lamp*(.62 + .5*grain);
+  if(inside) alb = mix(alb, vec3(dot(alb, vec3(.33))), .25)*.62;
+  float lamp = (inside ? .045 : 1.)*vGlow*(k < .5 ? mix(1., .45, v)*mix(1.,thin,.8) : k < 1.5 ? mix(.62,.95,v)*(.8+.2*thin) : thin);
+  /* к краям силуэта свет слабеет: юрта круглая, а не плоская */
+  float facing = clamp(abs(dot(normalize(vN), r)), 0., 1.);
+  lamp *= inside || k > 1.5 ? 1. : mix(.22, 1.02, smoothstep(.05, .95, facing))*(k < .5 ? 1. : .78);
+  col += alb*vec3(2.35, .90, .27)*lamp*(.62 + .5*grain);
   gl_FragColor = vec4(air(col, vW, 1.), 1.);
 }`
 
@@ -161,7 +170,7 @@ function shellGeometry() {
   const w = 0.5
   const h = 1.5
   const z = R * Math.cos(DOOR) + 0.1
-  s.grid(1, 1, (u, v) => [(u - 0.5) * 2 * w * 0.86, 0.06 + v * (h - 0.12), z - 0.05, 2, v, u, 0])
+  for (const d of [0, 1]) s.grid(1, 1, (u, v) => [(u + d - 1) * w * 0.86, 0.06 + v * (h - 0.12), z - 0.05, 2, v, d ? 0.501 + u * 0.499 : u * 0.499, 0])
   const bar = (x0: number, x1: number, y0: number, y1: number) => {
     s.grid(1, 1, (u, v) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, z + 0.06, 2, 0, 0, 0.6])
     for (const x of [x0, x1]) s.grid(1, 1, (u, v) => [x, y0 + (y1 - y0) * v, z + 0.06 - u * 0.22, 2, 0, 0, x < (x0 + x1) / 2 ? -1 : 1])
@@ -193,7 +202,7 @@ function shellGeometry() {
 /* ---------- остов: кереге, уыки, шанырак ---------- */
 // aK.x: 0 планка решётки, 1 уык, 2 шанырак, 3 косяк двери, 4 бақан
 const FRAME_VERT = /* glsl */ `${YURT_GLSL}
-attribute vec4 aK, aO; uniform vec4 uAt, uStage; /* решётка, шанырак, уыки, дверь */ uniform float uPole;
+attribute vec4 aK, aO; uniform vec4 uAt, uStage; /* решётка, шанырак, уыки, дверь */ uniform float uPole, uSize;
 varying vec3 vW, vN; varying vec2 vT;
 void main(){
   float k = aK.x, t = aK.z; vec3 p, n;
@@ -230,7 +239,7 @@ void main(){
     p = position; p.y = p.y*mix(.02, 1., uStage.y) - (1.-uPole)*3.4; n = normalize(aO.xyz);
   }
   p.xz = turn(uAt.w)*p.xz; n.xz = turn(uAt.w)*n.xz;
-  vW = p + uAt.xyz; vN = n; vT = vec2(k, t);
+  vW = p*uSize + uAt.xyz; vN = n; vT = vec2(k, t);
   gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);
 }`
 
@@ -243,6 +252,7 @@ void main(){
   vec3 wood = mix(vec3(.36,.185,.075), vec3(.50,.27,.115), g);
   if(vT.x > .5 && vT.x < 2.5) wood = mix(vec3(.33,.065,.030), vec3(.44,.105,.045), g);
   float mask = mix(.3, 1., sunMask(vW.xz))*(1.-uIn);
+  if(uIn > .5) wood *= vec3(.62, .70, .8);
   vec3 col = shade(wood, n, mask, vW);
   float back = pow(max(dot(r, uSun), 0.), 3.)*uDisc;
   col += uLight*mask*rimLight(n, r, 2.)*(wood*.8 + .05)*(.3+2.*back);
@@ -329,20 +339,23 @@ export function createYurts(kit: MaterialKit) {
   shellGeo.setAttribute('iPos', iPos)
   shellGeo.setAttribute('iEx', iEx)
   shellGeo.instanceCount = n
-  const shell = new Mesh(shellGeo, kit.make({ vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG, uniforms: { uOrn: { value: orn } } }))
+  const open = { value: 0 }
+  const shell = new Mesh(shellGeo, kit.make({ vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG, uniforms: { uOrn: { value: orn }, uOpen: open } }))
 
   const frameGeo = frameGeometry()
-  const frame = (y: { x: number; z: number; turn: number }, floorY: number) => {
+  const frame = (y: { x: number; z: number; turn: number }, floorY: number, inside = 0, s = 1) => {
     const m = kit.make({
       vertexShader: FRAME_VERT,
       fragmentShader: FRAME_FRAG,
-      uniforms: { uAt: { value: new Vector4(y.x, floorY, y.z, y.turn) }, uStage: { value: new Vector4(1, 1, 1, 1) }, uPole: { value: 0 }, uIn: { value: 0 } },
+      uniforms: { uAt: { value: new Vector4(y.x, floorY, y.z, y.turn) }, uStage: { value: new Vector4(1, 1, 1, 1) }, uPole: { value: 0 }, uIn: { value: inside }, uSize: { value: s } },
     })
     return new Mesh(frameGeo, m)
   }
   // список цен: на двоих, семейная, у воды
   const picked = [0, 0, 0]
   const glade = frame(all[n - 1]!, floor[n - 1]!)
+  // остов последней юрты виден изнутри
+  const inner = frame(HOME, floor[5]!, 1, 1.08)
 
   const smokeSheet = new Sheet()
   smokeSheet.grid(4, 14, (u, v) => [u * 2 - 1, v, 0, 0, 0, 0, 0])
@@ -351,16 +364,17 @@ export function createYurts(kit: MaterialKit) {
   const sPos = new InstancedBufferAttribute(new Float32Array(from.length * 4), 4)
   from.forEach((k, i) => sPos.setXYZW(i, all[k]!.x, floor[k]! + 3.1 * all[k]!.s, all[k]!.z, i * 0.31 + 0.1))
   smokeGeo.setAttribute('iPos', sPos)
+  const homeSmoke = sPos.getY(3)
   smokeGeo.instanceCount = from.length
   const smoke = new Mesh(smokeGeo, kit.make({ vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG, transparent: true, depthWrite: false, uniforms: { uSmoke: { value: 1 } } }))
   smoke.renderOrder = 200
-  root.add(shell, glade, smoke)
+  root.add(shell, glade, inner, smoke)
   root.children.forEach((o) => (o.frustumCulled = false))
 
   return {
     root,
-    floorAt: (i: number) => floor[i]!,
-    home: { ...HOME, floor: floor[5]! },
+    ornament: orn,
+    homeFloor: floor[5]!,
     update(cam: PerspectiveCamera, p: number, night: number) {
       // сборка юрты на поляне
       const wall = clamp01((p - 0.366) / 0.03)
@@ -369,6 +383,12 @@ export function createYurts(kit: MaterialKit) {
       ;(st.uStage!.value as Vector4).set(step(0.292, 0.322, p), step(0.314, 0.338, p), clamp01((p - 0.333) / 0.036), step(0.282, 0.296, p))
       st.uPole!.value = 1 - step(0.366, 0.374, p)
       glade.visible = p > 0.2 && p < 0.5
+      inner.visible = p > 0.84
+      ;(inner.material as ReturnType<MaterialKit['make']>).uniforms.uPole!.value = 0
+      open.value = step(0.868, 0.898, p)
+      // дым от очага не закрывает звёзды в шаныраке
+      sPos.setY(3, p > 0.905 ? -200 : homeSmoke)
+      sPos.needsUpdate = true
       const lamp = Math.max(night, 0.55 * (1 - step(0.0, 0.075, p)), 0.4 * step(0.52, 0.62, p))
       for (let i = 0; i < n; i++) {
         let k = lamp * (0.8 + 0.2 * Math.sin(i * 2.7))

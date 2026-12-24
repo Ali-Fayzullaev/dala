@@ -79,7 +79,7 @@ float rimLight(vec3 n, vec3 r, float e){ return pow(clamp(1. - abs(dot(n, r)), 0
 /* тёплый свет костра */
 vec3 fireLight(vec3 w, vec3 n){
   vec3 l = uFire.xyz - w; float d2 = dot(l, l);
-  return vec3(2.6, .92, .26) * uFire.w * (.35 + .65*max(dot(n, l)/sqrt(d2 + .01), 0.)) / (1. + d2*.16);
+  return vec3(2.65, 1.10, .40) * uFire.w * (.35 + .65*max(dot(n, l)/sqrt(d2 + .01), 0.)) / (1. + d2*.24);
 }
 
 /* общий свет: тень цвета неба и две мягкие ступени */

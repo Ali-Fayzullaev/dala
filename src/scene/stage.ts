@@ -1,7 +1,7 @@
 import { BloomEffect, EffectComposer, EffectPass, RenderPass } from 'postprocessing'
 import { BufferGeometry, Float32BufferAttribute, HalfFloatType, Material, Mesh, Scene, Vector2, Vector3, WebGLRenderTarget, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three'
 import { GradeEffect, RaysEffect, RippleEffect } from './effects'
-import { CROSS, day, step } from './progress'
+import { CROSS, day, replay, step } from './progress'
 import type { World } from './world'
 
 export type Stage = ReturnType<typeof createStage>
@@ -88,7 +88,10 @@ export function createStage(gl: WebGLRenderer, scene: Scene, camera: Perspective
       const d = day.p - CROSS
       ripple.power = d < 0 ? step(-0.014, 0, d) : 1 - step(0, 0.02, d)
       ripple.phase = d * 22 + world.shared.uTime.value * 0.05
-      grade.panel.w = 0.8 * step(0.5, 0.53, day.p) * (1 - step(0.597, 0.617, day.p))
+      const inside = step(0.92, 0.95, day.p) * (1 - replay.mix)
+      const stay = step(0.5, 0.53, day.p) * (1 - step(0.597, 0.617, day.p))
+      if (inside > 0) grade.panel.set(0.075, 0.03, 0.035, 0.9 * inside)
+      else grade.panel.set(0.13, 0.05, 0.14, 0.8 * stay)
       world.reflect(gl, scene, camera)
       composer.render(dt)
     },

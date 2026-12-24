@@ -33,12 +33,35 @@ const NIGHT = [
   [CROSS, 3, 0.14, -424, 8, 29, 46, 180],
   [0.668, 3, 0.9, -429, 8, 25, 47, 165],
   [0.7, 4, 1.7, -436, 8, 14, 48, 12],
-  [0.715, 5, 1.8, -438, 8, 12, 48, 0],
-  [1, 5, 1.8, -439, 8, 12, 48, 0],
+  [0.715, 5, 1.8, -438, 7, 14, 48, 0],
+  [0.735, 5.5, 1.8, -440, 5, 19, 48, 0],
+  [0.79, 7, 1.8, -445, 9, 20, 48, 0],
+  [0.815, 9, 1.8, -449, 17, 12, 47, 0],
+  [0.84, 12, 1.8, -456, 22, 1.5, 46, 0],
+  [0.866, 17, 1.7, -465, 25, 0, 46, 0],
+  [0.892, 23, 1.6, -472.7, 34, 0.5, 50, 0],
+  [0.912, 26.3, 1.4, -478.2, 35.5, 4, 56, 0],
+  [0.934, 27.3, 1.06, -479.65, 35.5, 11, 65, 0],
+  [1, 27.34, 1.04, -479.72, 35.5, 12.5, 66, 0],
 ]
 const PARTS = [MORNING, DAY, NIGHT].map((path) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => path.map((k) => k[i] ?? 0)))
 const [X, H, Z, YAW, PITCH, FOV, ROLL] = [1, 2, 3, 4, 5, 6, 7] as const
 const floorAt = (x: number, z: number) => Math.max(groundAt(x, z), WATER)
+
+/** Берег, с которого человек ведёт солнце: всё озеро, лагерь и горы. */
+export function shoreCamera(cam: PerspectiveCamera, time: number, sway: { x: number; y: number }) {
+  const tall = cam.aspect < 1
+  const [x, z, yaw, pitch] = [-6, -378, 5, tall ? 9 : 7.5]
+  cam.position.set(x + sway.x * 0.2, Math.max(floorAt(x, z), WATER) + 3.4 + Math.sin(time * 0.4) * 0.03, z)
+  cam.rotation.set(MathUtils.degToRad(pitch), MathUtils.degToRad(-yaw - Math.sin(time * 0.2) * 0.1), 0, 'YXZ')
+  cam.fov = tall ? 62 : 46
+  cam.updateProjectionMatrix()
+  cam.updateMatrixWorld()
+  look.x = x
+  look.z = z
+  look.dx = Math.sin(MathUtils.degToRad(yaw))
+  look.dz = -Math.cos(MathUtils.degToRad(yaw))
+}
 
 export const look = { x: 0, z: 0, dx: 0, dz: -1 }
 
@@ -62,7 +85,7 @@ export function applyCamera(cam: PerspectiveCamera, p: number, time: number, swa
   if (cam.aspect < 1) {
     // высокий кадр шире по вертикали: у воды смотрим круче, а над ценами поднимаем озеро выше текста
     tilt *= 1 + 0.3 * clamp01((Math.abs(tilt) - 10) / 19)
-    tilt -= 8 * step(0.51, 0.545, p) * (1 - step(0.6, 0.63, p))
+    tilt -= 8 * step(0.51, 0.545, p) * (1 - step(0.6, 0.63, p)) + 21 * step(0.915, 0.94, p)
   }
   const pitch = tilt + sway.y * 0.6 + Math.sin(time * 0.31 + 1) * 0.12
   cam.position.set(x + sway.x * side * 0.25, y + Math.sin(time * 0.4) * 0.03 * rest, z)

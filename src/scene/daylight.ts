@@ -89,7 +89,7 @@ export function sunAt(t: number, out = sunDir) {
 }
 const MOON = new Vector3(-0.62, 0.62, -0.32).normalize()
 
-export function applyDaylight(s: Shared, t: number) {
+export function applyDaylight(s: Shared, t: number, sun?: Vector3) {
   let i = 0
   while (i < keys.length - 2 && t > keys[i + 1]!.t) i++
   const a = keys[i]!
@@ -109,7 +109,7 @@ export function applyDaylight(s: Shared, t: number) {
   s.uCloud.value = f.cloud
   s.uNight.value = step(0.64, 0.715, t)
   // смена солнца на луну происходит, когда прямого света нет совсем
-  if (t < 0.675) sunAt(t, s.uSun.value)
+  if (t < 0.675) s.uSun.value.copy(sun ?? sunAt(t))
   else s.uSun.value.copy(MOON)
   s.uDisc.value = t < 0.675 ? 1 : 0
 }
