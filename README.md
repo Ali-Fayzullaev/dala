@@ -1,6 +1,8 @@
 # DALA
 
-![Рассвет: слово DALA и табун](docs/dawn.jpg)
+**Сайт:** https://dala-psi.vercel.app
+
+[![Рассвет: слово DALA и табун](docs/dawn.jpg)](https://dala-psi.vercel.app)
 
 Один скролл проживает один день в горной долине: рассвет, табун, сборка юрты, озеро на закате, переворот мира в ночь, тигр из звёзд и очаг.
 
@@ -30,7 +32,7 @@ npm run dev      # http://localhost:3000
 npm run build && npm start
 ```
 
-Для правильных ссылок в карточке соцсетей задайте адрес сайта в `NEXT_PUBLIC_SITE_URL`.
+Адрес сайта для карточки соцсетей задан в `.env.production` (`NEXT_PUBLIC_SITE_URL`).
 
 ## Как это сделано
 

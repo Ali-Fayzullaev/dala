@@ -3,6 +3,8 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 .env*
+# только публичный адрес сайта
+!.env.production
 .playwright-mcp/
 # исходники моделей не коммитим
 assets-src/

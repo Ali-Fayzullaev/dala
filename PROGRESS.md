@@ -36,7 +36,7 @@
 Firefox и Safari, настоящий телефон (только эмуляция 390×844), звук на слух.
 
 ## Дальше
-Каждый `git push` в `main` обновляет сайт на Vercel. Адрес сайта задан в `NEXT_PUBLIC_SITE_URL` в настройках проекта.
+Каждый `git push` в `main` обновляет сайт на Vercel. Сайт: https://dala-psi.vercel.app. Адрес задан в `.env.production` (`NEXT_PUBLIC_SITE_URL`).
 
 ## Как устроено
 - `src/scene/progress.ts` — p и кривые, `pacer.ts` — автокачество, `sound.ts` — звук. Всё остальное в `src/real`.
