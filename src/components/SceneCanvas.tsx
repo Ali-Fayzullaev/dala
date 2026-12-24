@@ -3,6 +3,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import type { PerspectiveCamera } from 'three'
+import { createFilm, type Film } from '@/real/film'
 import { createPacer } from '@/scene/pacer'
 import { createStage, type Stage } from '@/scene/stage'
 import { createWorld, type World } from '@/scene/world'
@@ -18,28 +19,34 @@ function Scene({ onReady, onFail }: Props) {
   const size = useThree((s) => s.size)
   const dpr = useThree((s) => s.viewport.dpr)
   const setDpr = useThree((s) => s.setDpr)
-  const live = useRef<{ world: World; stage: Stage; pace: (dt: number) => void; ready: boolean } | null>(null)
+  const live = useRef<{ world: World; stage: Stage; film: Film; pace: (dt: number) => void; ready: boolean } | null>(null)
 
   useEffect(() => {
     let alive = true
     const start = async () => {
       const phone = matchMedia('(pointer: coarse)').matches
-      const world = await createWorld(phone ? 0.75 : 1, phone ? 5 : 12)
-      if (!alive) return world.dispose()
+      const [world, film] = await Promise.all([createWorld(phone ? 0.75 : 1, phone ? 5 : 12), createFilm(gl, camera, phone)])
+      if (!alive) {
+        film.dispose()
+        return world.dispose()
+      }
       const stage = createStage(gl, scene, camera, world)
       const setLevel = (n: number) => {
         stage.setLevel(n)
+        film.setLevel(n)
         setDpr(Math.min(devicePixelRatio, DPR[n]!))
         // уровень виден проверочным скриптам
         gl.domElement.dataset.level = String(n)
       }
-      const it = { world, stage, pace: createPacer(setLevel), ready: false }
+      const it = { world, stage, film, pace: createPacer(setLevel), ready: false }
       live.current = it
       scene.add(world.root)
       world.update(camera, 20, 0.016)
       await stage.prepare(() => alive)
       if (!alive) return
-      if (process.env.NODE_ENV === 'development') Object.assign(window, { dala: { world, camera, setLevel } })
+      await film.prepare(() => alive)
+      if (!alive) return
+      if (process.env.NODE_ENV === 'development') Object.assign(window, { dala: { world, film, camera, setLevel } })
       it.ready = true
       onReady()
     }
@@ -56,20 +63,32 @@ function Scene({ onReady, onFail }: Props) {
       if (live.current) {
         scene.remove(live.current.world.root)
         live.current.stage.dispose()
+        live.current.film.dispose()
       }
       live.current = null
     }
   }, [gl, scene, camera, setDpr, onReady, onFail])
 
-  useEffect(() => live.current?.stage.resize(size.width, size.height), [size, dpr])
+  useEffect(() => {
+    live.current?.stage.resize(size.width, size.height)
+    live.current?.film.resize(size.width, size.height)
+  }, [size, dpr])
 
   // приоритет 1: R3F отдаёт отрисовку нам
   useFrame((state, delta) => {
     const it = live.current
     if (!it?.ready) return
     it.pace(delta)
-    it.world.update(camera, state.clock.elapsedTime + 20, Math.min(delta, 0.05))
+    const time = state.clock.elapsedTime + 20
+    const dawn = it.film.share()
+    const page = gl.domElement.closest<HTMLElement>('.stage')
+    if (page) page.dataset.film = String(dawn > 0.5)
+    if (dawn === 1) return it.film.render(time, delta)
+    if (dawn > 0) it.film.hold(time, delta)
+    else it.film.drop()
+    it.world.update(camera, time, Math.min(delta, 0.05))
     it.stage.render(delta)
+    if (dawn > 0) it.film.dissolve(dawn)
   }, 1)
 
   return null

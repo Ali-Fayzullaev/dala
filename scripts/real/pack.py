@@ -1,0 +1,54 @@
+"""Рендеры Blender в сжатые текстуры сайта: python scripts/real/pack.py [что: sky,mnt,grass,letters,yurts,horses,ground]"""
+import sys, os, json, numpy as np
+sys.path.insert(0, 'scripts/real'); from exr import load
+from PIL import Image
+Image.MAX_IMAGE_PIXELS = None
+OUT, SRC = 'public/real', 'assets-src/out'; os.makedirs(OUT, exist_ok=True)
+what = sys.argv[1].split(',') if len(sys.argv) > 1 else 'sky,mnt,grass,letters,yurts,horses,ground'.split(',')
+srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-6, None) ** (1 / 2.4) - .055)
+q8 = lambda c: np.uint8(np.clip(c, 0, 1) * 255 + .5)
+def save(img, name, q=80, aq=90, small=.5):
+    for k, suf in ((1, ''), (small, '-s')):
+        im = img if k == 1 else img.resize((round(img.width * k), round(img.height * k)), Image.LANCZOS)
+        im.save(f'{OUT}/{name}{suf}.webp', quality=q, alpha_quality=aq, method=6, exact=True)
+    print(name, img.size, *[os.path.getsize(f'{OUT}/{name}{s}.webp') // 1024 for s in ('', '-s')], 'КБ')
+def resize(a, w, h): return np.stack([np.asarray(Image.fromarray(a[..., i].astype(np.float32)).resize((w, h), Image.LANCZOS)) for i in range(a.shape[2])], -1)
+def split(a, s):
+    """Делим на прозрачность и растягиваем цвет за край, чтобы не было тёмной каймы."""
+    al = np.clip(a[..., 3], 0, 1); k = np.maximum(al, 1e-4)[..., None]; A, S = a[..., :3] / k, s[..., :3] / k
+    w = al.copy(); PA, PS = a[..., :3].copy(), s[..., :3].copy(); fa, fs, fw = PA.copy(), PS.copy(), w.copy()
+    for r in (2, 4, 8, 16, 32, 64):
+        h, W = al.shape; sm = lambda x: np.asarray(Image.fromarray(x.astype(np.float32)).resize((max(1, W // r), max(1, h // r)), Image.BOX).resize((W, h), Image.BILINEAR)); g = .5 ** np.log2(r) * .02
+        fw += g * sm(w); fa += g * np.stack([sm(PA[..., i]) for i in range(3)], -1); fs += g * np.stack([sm(PS[..., i]) for i in range(3)], -1)
+    fw = np.maximum(fw, 1e-7)[..., None]; t = np.clip(al * 8, 0, 1)[..., None]; return A * t + fa / fw * (1 - t), S * t + fs / fw * (1 - t), al
+def pair(a, s, name, qa=80, qs=76, gain=1., sgain=1.):
+    A, S, al = split(a, s); save(Image.fromarray(np.dstack([q8(srgb(A * gain)), q8(al)]), 'RGBA'), name + '-a', qa); save(Image.fromarray(q8(srgb(S * sgain))), name + '-s0', qs)
+
+if 'sky' in what:
+    s = np.load('assets-src/sky/rocky_ridge_puresky.npy').astype(np.float32); M = 14.
+    l = s.max(-1, keepdims=True); s = s * np.minimum(1, M / np.maximum(l, 1e-6)); s = resize(s, 1600, 684); e = np.log2(1 + np.clip(s, 0, M) * 6) / np.log2(1 + M * 6)
+    e += (np.random.default_rng(0).random(e.shape[:2] + (1,)) - .5) / 255; save(Image.fromarray(q8(e)), 'sky', 95)
+if 'mnt' in what:
+    a, s1, s2, d = [load(f'{SRC}/O_{t}.exr') for t in ('sky', 'sun1', 'sun2', 'dist')]; A, S, al = split(a, s1); _, S2, _ = split(a, s2)
+    D = d[..., :3] / np.maximum(d[..., 3:], 1e-3); dd = split(np.dstack([D * d[..., 3:], d[..., 3:]]), a)[0][..., 0]; L = np.log(np.clip(dd, 300, 60000) / 300) / np.log(200)
+    save(Image.fromarray(np.dstack([q8(srgb(A)), q8(al)]), 'RGBA'), 'mnt-a', 92); lum = lambda c: c @ np.array([.3, .59, .11])
+    save(Image.fromarray(q8(np.vstack([srgb(lum(S)), srgb(lum(S2)), L])), 'L'), 'mnt-s0', 90)
+    h, w = al.shape; col = al[:, int(w * (.5 - 13 / 120))]; print('гребень под солнцем, градусы', 24 - np.argmax(col > .5) / h * 25.5)
+if 'grass' in what:
+    A, S = np.zeros((2560, 2048, 4), np.float32), np.zeros((2560, 2048, 4), np.float32)
+    for i in range(16):
+        x, y, w = (i % 4 * 512, i // 4 * 512, 512) if i < 14 else (1024, 1536, 1024) if i == 14 else (0, 2048, 1024)
+        for T, t in ((A, 'a'), (S, 's')): T[y:y + 512, x:x + w] = resize(load(f'{SRC}/grass/{i:02d}{t}.exr'), w, 512)
+    if os.path.exists(f'{SRC}/stones_a.exr'):
+        for T, t in ((A, 'a'), (S, 's')): T[2048:2560, 1024:] = resize(load(f'{SRC}/stones_{t}.exr'), 1024, 512)
+    pair(np.clip(A, 0, None), np.clip(S, 0, None), 'grass', 74, 70)
+if 'letters' in what: pair(load(f'{SRC}/letters_a.exr'), load(f'{SRC}/letters_s.exr'), 'letters', 92, 90, 2.)
+if 'yurts' in what: pair(*[np.hstack([resize(load(f'{SRC}/yurt{k}_{t}.exr'), 768, 413) for k in (1, 2)]) for t in 'as'], 'yurts', 92, 90)
+if 'horses' in what:
+    n = [f'w0_{i:02d}' for i in range(32)] + [f'w1_{i:02d}' for i in range(32)] + ['g0', 'g1']; W, H = 256, 210; A, S = np.zeros((H * 9, W * 8, 4), np.float32), np.zeros((H * 9, W * 8, 4), np.float32)
+    for k, f in enumerate(n):
+        for T, t in ((A, 'a'), (S, 's')): T[k // 8 * H:(k // 8 + 1) * H, k % 8 * W:(k % 8 + 1) * W] = resize(load(f'{SRC}/horse/{f}_{t}.exr'), W, H)
+    pair(np.clip(A, 0, None), np.clip(S, 0, None), 'horses', 60, 74, 3.)
+if 'ground' in what:
+    im = Image.open('assets-src/tex/brown_mud_leaves_01_diff.jpg').convert('RGB'); hh = Image.open('assets-src/tex/brown_mud_leaves_01_disp.jpg').convert('L').resize(im.size); save(Image.merge('RGBA', (*im.split(), hh)), 'ground', 72, 70)
+t = [sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT) if f.endswith('-s.webp') == s) / 1e6 for s in (False, True)]; print('всего МБ: компьютер %.2f, телефон %.2f' % tuple(t))

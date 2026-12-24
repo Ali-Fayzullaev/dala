@@ -1,4 +1,4 @@
-// Готовые кадры для страницы без WebGL и картинка для соцсетей: node scripts/stills.mjs [--port 3100]
+// Готовые кадры для страницы без WebGL и картинка для соцсетей: node scripts/stills.mjs [--port 3100] [--only dawn]
 // Снимается сама сцена без меню и текстов, поэтому после правок сцены кадры надо переснять.
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -6,7 +6,8 @@ import sharp from 'sharp'
 
 const i = process.argv.indexOf('--port')
 const port = i > 0 ? process.argv[i + 1] : '3100'
-const FRAMES = { dawn: 0, morning: 20, day: 40, sunset: 58, night: 77, hearth: 97 }
+const only = process.argv.includes('--only') && process.argv[process.argv.indexOf('--only') + 1]
+const FRAMES = Object.fromEntries(Object.entries({ dawn: 0, morning: 20, day: 40, sunset: 58, night: 77, hearth: 97 }).filter(([k]) => !only || k === only))
 const SIZES = [
   { tail: '', width: 1920, height: 1080, scale: 1, quality: 68 },
   { tail: '-tall', width: 390, height: 844, scale: 2, quality: 78 },

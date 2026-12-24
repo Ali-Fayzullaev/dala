@@ -1,4 +1,4 @@
-// Снимки по прогрессу дня: node scripts/shots.mjs <папка> <проценты p: 0,6,12 или 0-28:2> [--size 1366x768] [--port 3100] [--mouse 0.6,0.75] [--tabs 3] [--wait 600]
+// Снимки по прогрессу дня: node scripts/shots.mjs <папка> <проценты p: 0,6,12 или 0-28:2> [--size 1366x768] [--port 3100] [--mouse 0.6,0.75] [--tabs 3] [--wait 600] [--bare без текста]
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 
@@ -29,6 +29,7 @@ await Promise.all(
     await page.goto(`http://localhost:${opt('--port', '3100')}/`, { waitUntil: 'load' })
     await page.waitForSelector('.stage[data-ready="true"]', { timeout: 45000 }).catch(() => log.push('сцена не готова'))
     await page.evaluate(() => document.fonts.ready)
+    if (rest.includes('--bare')) await page.addStyleTag({ content: 'body *:not(:has(canvas)):not(canvas){visibility:hidden!important} body *:has(canvas)::before, body *:has(canvas)::after{display:none!important}' })
     await page.waitForTimeout(1200)
     if (mouse) await page.mouse.move(...mouse.split(',').map((k, i) => Number(k) * (i ? height : width)))
     for (const s of mine) {

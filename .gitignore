@@ -9,3 +9,4 @@ assets-src/
 *.blend
 *.blend1
 screenshots/tmp*/
+__pycache__/
