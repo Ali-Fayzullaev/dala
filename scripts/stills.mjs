@@ -19,9 +19,10 @@ for (const s of SIZES) {
   const page = await browser.newPage({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale })
   await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' })
   await page.waitForSelector('.stage[data-ready="true"]', { timeout: 45000 })
+  await page.waitForSelector('canvas[data-full]', { timeout: 45000, state: 'attached' })
   await page.addStyleTag({ content: '.stage > :not(.scene){visibility:hidden!important} .stage > :not(.scene) *{visibility:hidden!important} .stage::before,.stage::after{display:none!important} nextjs-portal{display:none}' })
   const go = async (p) => {
-    await page.evaluate((k) => scrollTo(0, k * (document.documentElement.scrollHeight - innerHeight)), p / 100)
+    await page.evaluate((k) => scrollTo(0, (k / Number(document.querySelector('.stage').dataset.pEnd)) * (document.documentElement.scrollHeight - innerHeight)), p / 100)
     await page.waitForTimeout(2600)
     return page.screenshot({ type: 'png' })
   }

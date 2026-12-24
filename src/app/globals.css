@@ -267,7 +267,7 @@ footer {
   left: var(--edge);
   top: 14svh;
   color: #fbf4e6;
-  text-shadow: 0 0 1.4rem rgb(18 40 72 / 0.55);
+  text-shadow: 0 0 1.2rem rgb(12 30 58 / 0.9);
   font-size: clamp(1.6rem, 2.9vw, 2.8rem);
   line-height: 1.16;
 }
@@ -286,6 +286,7 @@ footer {
   flex-direction: column;
   justify-content: flex-end;
   pointer-events: none;
+  text-shadow: 0 0 1.1rem rgb(30 14 22 / 0.75);
 }
 
 .stay h2 {
@@ -356,6 +357,12 @@ footer {
   flex-direction: column;
   justify-content: flex-end;
   align-items: flex-start;
+  text-shadow: 0 0 1.1rem rgb(24 8 4 / 0.85);
+}
+
+.hearth button[type='submit'],
+.hearth input {
+  text-shadow: none;
 }
 
 .hearth h2 {

@@ -7,6 +7,7 @@ const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle
 const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
 await page.goto(`http://localhost:${opt('--port', '3101')}/`, { waitUntil: 'load' })
 await page.waitForSelector('.stage[data-ready="true"]', { timeout: 45000 })
+  if (!rest.includes('--rush')) await page.waitForSelector('canvas[data-full]', { timeout: 45000, state: 'attached' })
 await page.waitForTimeout(1000)
 const slow = await page.evaluate(
   async ([T, from, to]) => {

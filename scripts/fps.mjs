@@ -17,6 +17,7 @@ const browser = await chromium.launch({ channel: 'chromium', args })
   })
   await page.goto(`http://localhost:${opt('--port', '3101')}/`, { waitUntil: 'load' })
   await page.waitForSelector('.stage[data-ready="true"]', { timeout: 45000 })
+  if (!rest.includes('--rush')) await page.waitForSelector('canvas[data-full]', { timeout: 45000, state: 'attached' })
   const readyMs = await page.evaluate(() => Math.round(performance.now()))
   const pauses = await page.evaluate(() => window.__long.filter((x) => x > 80).sort((a, b) => b - a).slice(0, 6))
   const r = await page.evaluate(

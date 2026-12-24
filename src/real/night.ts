@@ -106,7 +106,7 @@ export async function createNight(camera: PerspectiveCamera, phone: boolean): Pr
       // у огня глаз привыкает к свету
       stars.show.value = 1 - 0.55 * step(0.87, 0.92, p)
       water.calm.value = Math.min(1, Math.max(0, (p - CROSS) / 0.05))
-      return { exposure: curve([CROSS, 0.84, 0.9, 1], [2.6, 2.3, 1.9, 1.7], p), panel: step(0.925, 0.95, p) }
+      return { exposure: curve([CROSS, 0.84, 0.9, 1], [2.6, 2.3, 1.9, 1.7], p), panel: step(0.925, 0.95, p), foot: camera.aspect < 1 ? 0.7 * step(0.73, 0.755, p) * (1 - step(0.805, 0.825, p)) : 0 }
     },
     before: (gl) => water.reflect(gl, scene, camera),
     resize(w, h) {

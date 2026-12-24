@@ -1,7 +1,7 @@
 import { HalfFloatType, WebGLRenderTarget, type Object3D, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 
 /** Что сцена говорит плёнке: выдержка и сила затемнения под первой фразой. */
-export type Look = { exposure: number; hush?: number; /** Тень под формой слева. */ panel?: number; /** Тень под ценами на узком экране. */ foot?: number; /** Куда светит камера во время вылета. */ sun?: [number, number, number] }
+export type Look = { exposure: number; hush?: number; /** Тень под формой слева. */ panel?: number; /** Тень под ценами и под строкой о тигре. */ foot?: number; /** Куда светит камера во время вылета. */ sun?: [number, number, number] }
 export type Shot = {
   scene: Scene
   aim(p: number, time: number, dt: number): Look

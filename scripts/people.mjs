@@ -12,8 +12,8 @@ const DESK = { width: 1366, height: 768 }
 const PHONE = { width: 390, height: 844 }
 const jump = (page, p) => page.evaluate((k) => scrollTo(0, k * (document.documentElement.scrollHeight - innerHeight)), p / 100)
 
-async function weight() {
-  const page = await browser.newPage({ viewport: DESK })
+async function weight(size, name) {
+  const page = await browser.newPage({ viewport: size, isMobile: size === PHONE, hasTouch: size === PHONE })
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Network.enable')
   let sum = 0
@@ -22,18 +22,19 @@ async function weight() {
   cdp.on('Network.responseReceived', (e) => (names[e.requestId] = e.response.url))
   cdp.on('Network.loadingFinished', (e) => {
     sum += e.encodedDataLength
-    const k = (names[e.requestId] ?? '').match(/\.(js|css|vat|bin|webp|woff2|svg)/)?.[1] ?? 'html'
+    const k = (names[e.requestId] ?? '').match(/\.(js|css|bin|webp|woff2|svg)/)?.[1] ?? 'html'
     by[k] = (by[k] ?? 0) + e.encodedDataLength
   })
   await page.goto(url)
   await page.waitForSelector('.stage[data-ready="true"]', { timeout: 45000 })
   const first = sum
+  await page.waitForSelector('canvas[data-full]', { timeout: 45000, state: 'attached' })
   for (let p = 0; p <= 100; p += 10) {
     await jump(page, p)
     await page.waitForTimeout(150)
   }
   const mb = (v) => (v / 1048576).toFixed(2)
-  console.log(`вес: до живой сцены ${mb(first)} МБ, весь день ${mb(sum)} МБ`, Object.fromEntries(Object.entries(by).map(([k, v]) => [k, mb(v)])))
+  console.log(`вес, ${name}: до живой сцены ${mb(first)} МБ, весь день ${mb(sum)} МБ`, Object.fromEntries(Object.entries(by).map(([k, v]) => [k, mb(v)])))
   await page.close()
 }
 
@@ -63,7 +64,7 @@ async function contrast(size, name) {
           return { t: e.textContent.trim().slice(0, 26), big: parseFloat(getComputedStyle(e).fontSize) >= 24, c: getComputedStyle(e).color.match(/\d+/g).map(Number), b: [b.x, b.y, b.width, b.height] }
         })
     })
-    const tag = await page.addStyleTag({ content: '.stage > :not(.scene) *, .stage > p, .stage > footer {color: transparent !important; text-decoration-color: transparent !important; text-shadow: none !important}' })
+    const tag = await page.addStyleTag({ content: '.stage > :not(.scene) *, .stage > p, .stage > footer {color: transparent !important; text-decoration-color: transparent !important}' })
     const { data, info } = await sharp(await page.screenshot({ type: 'png' })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
     await tag.evaluate((e) => e.remove())
     for (const { t, big, c, b } of boxes) {
@@ -88,7 +89,7 @@ async function contrast(size, name) {
 
 async function still(name, page) {
   const log = []
-  page.on('request', (r) => /models/.test(r.url()) && log.push(r.url()))
+  page.on('request', (r) => /real\//.test(r.url()) && log.push(r.url()))
   await page.goto(url)
   await page.waitForSelector('.still', { timeout: 20000 })
   await page.waitForTimeout(700)
@@ -109,7 +110,7 @@ async function still(name, page) {
     .composite(imgs.map((x, i) => ({ input: x.data, left: (i % cols) * (iw + 4), top: Math.floor(i / cols) * (ih + 4) })))
     .jpeg({ quality: 88 })
     .toFile(`${dir}/${name}.jpg`)
-  console.log(`${name}: экранов ${n}, холстов ${await page.locator('canvas').count()}, моделей запрошено ${log.length}, ширина ${await page.evaluate(() => document.documentElement.scrollWidth)}`)
+  console.log(`${name}: экранов ${n}, холстов ${await page.locator('canvas').count()}, файлов сцены запрошено ${log.length}, ширина ${await page.evaluate(() => document.documentElement.scrollWidth)}`)
 }
 async function calm() {
   await still('без-движения', await browser.newPage({ viewport: DESK, reducedMotion: 'reduce' }))
@@ -122,14 +123,14 @@ async function noGl() {
 }
 async function failed() {
   const page = await browser.newPage({ viewport: DESK })
-  await page.route('**/models/horse.vat', (r) => r.abort())
+  await page.route('**/real/letters-a*', (r) => r.abort())
   await page.goto(url)
   await page.waitForSelector('main.still', { timeout: 20000 })
   await page.waitForTimeout(4000)
-  console.log('модель не загрузилась: показаны', (await page.locator('main.still').count()) ? 'готовые кадры' : 'НЕ кадры')
+  console.log('файл сцены не загрузился: показаны', (await page.locator('main.still').count()) ? 'готовые кадры' : 'НЕ кадры')
   await page.close()
 }
-await Promise.all([weight(), calm(), noGl()])
+await Promise.all([weight(DESK, 'компьютер'), weight(PHONE, 'телефон'), calm(), noGl()])
 await failed()
 await Promise.all([contrast(DESK, 'компьютер'), contrast(PHONE, 'телефон')])
 await browser.close()
