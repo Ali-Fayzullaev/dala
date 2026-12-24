@@ -1,16 +1,16 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { copy } from '@/content'
 import { P_END, pointer } from '@/scene/progress'
-import { VARIANTS, type VariantId } from '@/scene/variants'
 import { useDayScroll } from './useDayScroll'
 
 const SceneCanvas = dynamic(() => import('./SceneCanvas'), { ssr: false })
 
-export function Experience({ id }: { id: VariantId }) {
+export function Experience() {
   const [ready, setReady] = useState(false)
+  const onReady = useCallback(() => setReady(true), [])
   useDayScroll()
 
   useEffect(() => {
@@ -30,10 +30,10 @@ export function Experience({ id }: { id: VariantId }) {
   }, [])
 
   return (
-    <main data-style={id} style={{ height: `${100 + P_END * 2600}vh` }}>
+    <main style={{ height: `${100 + P_END * 2600}vh` }}>
       <div className="stage" data-ready={ready} data-p-end={P_END}>
         <div className="scene" aria-hidden="true">
-          <SceneCanvas variant={VARIANTS[id]} density={1} onReady={() => setReady(true)} />
+          <SceneCanvas density={1} onReady={onReady} />
         </div>
         <section className="dawn" data-line="dawn">
           <h1 className="sr-only">{copy.name}</h1>

@@ -1,4 +1,4 @@
-// FPS во время прокрутки, стили по очереди: node scripts/fps.mjs [--v 1,2,3] [--size 1366x768] [--port 3101] [--uncapped] [--t 7000]
+// FPS во время прокрутки: node scripts/fps.mjs [--size 1366x768] [--port 3101] [--uncapped] [--t 7000] [--from 0] [--to 100]
 import { chromium } from 'playwright'
 
 const rest = process.argv.slice(2)
@@ -8,11 +8,17 @@ const uncapped = rest.includes('--uncapped')
 const args = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu']
 if (uncapped) args.push('--disable-gpu-vsync', '--disable-frame-rate-limit')
 const browser = await chromium.launch({ channel: 'chromium', args })
-for (const v of opt('--v', '1,2,3').split(',')) {
+{
   const page = await browser.newPage({ viewport: { width, height } })
-  await page.goto(`http://localhost:${opt('--port', '3101')}/?v=${v}`, { waitUntil: 'load' })
+  // самая длинная пауза главного потока за время загрузки
+  await page.addInitScript(() => {
+    window.__long = []
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push(Math.round(e.duration)))).observe({ type: 'longtask', buffered: true })
+  })
+  await page.goto(`http://localhost:${opt('--port', '3101')}/`, { waitUntil: 'load' })
   await page.waitForSelector('.stage[data-ready="true"]', { timeout: 45000 })
   const readyMs = await page.evaluate(() => Math.round(performance.now()))
+  const pauses = await page.evaluate(() => window.__long.filter((x) => x > 80).sort((a, b) => b - a).slice(0, 6))
   const r = await page.evaluate(
     async ([sync, T]) => {
       // без vsync rAF обгоняет видеокарту: чтение пикселя заставляет дорисовать кадр
@@ -59,7 +65,7 @@ for (const v of opt('--v', '1,2,3').split(',')) {
     },
     [uncapped, Number(opt('--t', '7000'))],
   )
-  console.log(`v${v} готово за ${readyMs} мс`, JSON.stringify(r))
+  console.log(`готово за ${readyMs} мс, паузы: ${pauses.join(', ') || 'нет'}`, JSON.stringify(r))
   await page.close()
 }
 await browser.close()
