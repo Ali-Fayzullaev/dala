@@ -1,6 +1,7 @@
 import { Group, Vector3, type PerspectiveCamera } from 'three'
 import { applyCamera, look } from './camera'
 import { applyDaylight, createShared } from './daylight'
+import { createFauna } from './fauna'
 import { createGrass } from './grass'
 import { createKit } from './kit'
 import { createLand } from './land'
@@ -11,11 +12,12 @@ import { createMountains, veil } from './mountains'
 import { pace } from './pace'
 import { clamp01, day, pointer } from './progress'
 import { createSky } from './sky'
+import { createYurts } from './yurt'
 import { bakeGround, groundAt } from './terrain'
 
 export type World = Awaited<ReturnType<typeof createWorld>>
 
-export async function createWorld(density: number) {
+export async function createWorld(density: number, horses: number) {
   const ground = await bakeGround()
   const shared = createShared(ground)
   const kit = createKit(shared)
@@ -28,8 +30,10 @@ export async function createWorld(density: number) {
   await pace()
   const grass = createGrass(kit, density)
   await pace()
+  const yurts = createYurts(kit)
+  const fauna = await createFauna(kit, horses)
   const root = new Group()
-  root.add(mountains.root, letters.root, mist.root, land.root, grass.root, sky)
+  root.add(mountains.root, letters.root, mist.root, land.root, grass.root, yurts.root, fauna.root, sky)
   // всё уже в мировых координатах, пересчитывать матрицы каждый кадр незачем
   root.updateMatrixWorld(true)
 
@@ -91,10 +95,12 @@ export async function createWorld(density: number) {
       applyCamera(cam, p, time, sway)
       grass.follow(look.x, look.z, look.dx, look.dz)
       placeLetters(cam, p)
+      fauna.update(cam, p, time, dt)
+      yurts.update(cam, p, shared.uNight.value)
       touchGrass(cam, dt)
     },
     dispose() {
-      ;[land, mountains, letters, mist, grass].forEach((o) => o.dispose())
+      ;[land, mountains, letters, mist, grass, yurts, fauna].forEach((o) => o.dispose())
       sky.geometry.dispose()
       ground.dispose()
       kit.dispose()

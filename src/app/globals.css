@@ -111,6 +111,19 @@ footer {
   line-height: 1.02;
 }
 
+.noon {
+  visibility: hidden;
+  left: var(--edge);
+  top: 7svh;
+  color: #14304a;
+  font-size: clamp(1.6rem, 2.9vw, 2.8rem);
+  line-height: 1.16;
+}
+
+.noon span {
+  display: block;
+}
+
 @media (max-width: 640px) {
   .hint {
     right: auto;

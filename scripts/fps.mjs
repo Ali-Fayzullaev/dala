@@ -20,7 +20,7 @@ const browser = await chromium.launch({ channel: 'chromium', args })
   const readyMs = await page.evaluate(() => Math.round(performance.now()))
   const pauses = await page.evaluate(() => window.__long.filter((x) => x > 80).sort((a, b) => b - a).slice(0, 6))
   const r = await page.evaluate(
-    async ([sync, T]) => {
+    async ([sync, T, from, to]) => {
       // без vsync rAF обгоняет видеокарту: чтение пикселя заставляет дорисовать кадр
       const c = document.querySelector('canvas')
       const gl = c.getContext('webgl2')
@@ -45,7 +45,7 @@ const browser = await chromium.launch({ channel: 'chromium', args })
           all.push(t - last)
           zones[Math.min(3, Math.floor(k * 4))].push(t - last)
           last = t
-          scrollTo(0, k * max)
+          scrollTo(0, (from + (to - from) * k) * max)
           if (k < 1) requestAnimationFrame(f)
           else done()
         }
@@ -63,7 +63,7 @@ const browser = await chromium.launch({ channel: 'chromium', args })
         worstMs: +s.at(-1).toFixed(1),
       }
     },
-    [uncapped, Number(opt('--t', '7000'))],
+    [uncapped, Number(opt('--t', '7000')), Number(opt('--from', '0')) / 100, Number(opt('--to', '100')) / 100],
   )
   console.log(`готово за ${readyMs} мс, паузы: ${pauses.join(', ') || 'нет'}`, JSON.stringify(r))
   await page.close()

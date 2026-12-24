@@ -3,20 +3,32 @@ import { curve } from './progress'
 import { groundAt } from './terrain'
 
 /** Полёт камеры: p, x, высота над землёй, z, поворот вправо, наклон вверх, угол обзора. */
-const PATH: [number, number, number, number, number, number, number][] = [
+const MORNING: [number, number, number, number, number, number, number][] = [
   [0, 0, 1.05, 4, -2, 5.6, 40],
-  [0.06, -1, 1.0, -8, -2.5, 5.8, 40],
-  [0.12, -4, 0.95, -32, -6, 5, 42],
-  [0.2, -8, 0.85, -92, -12, 3.6, 48],
-  [0.28, 0, 1.3, -150, -4, 4.4, 46],
+  [0.06, -0.5, 1.0, -4, -2.5, 5.6, 40],
+  [0.12, -2, 1.0, -16, -5, 5, 42],
+  [0.175, -4.4, 0.9, -80, -8, 3.4, 47],
+  [0.194, -5, 1.05, -96, -10, 2.4, 47],
+  [0.21, -5, 1.05, -101, -8, 3, 47],
+  [0.2785, 0.5, 1.35, -147, -4, 4.2, 46],
 ]
-const col = (i: number) => PATH.map((k) => k[i]!)
-const [P, X, H, Z, YAW, PITCH, FOV] = [0, 1, 2, 3, 4, 5, 6].map(col) as [number[], number[], number[], number[], number[], number[], number[]]
+/** Крыло беркута закрыло кадр: под ним камера переносится к поляне. */
+const CUT = 0.2785
+const DAY: typeof MORNING = [
+  [0.2785, 7, 1.5, -165, 3, 3, 46],
+  [0.33, 4, 1.55, -176, 12, 3, 44],
+  [0.38, -1, 1.6, -183, 26, 3.2, 44],
+  [0.42, -4, 1.6, -189, 30, 3.4, 45],
+  [0.45, -5, 1.8, -206, 8, 2, 47],
+]
+const PARTS = [MORNING, DAY].map((path) => [0, 1, 2, 3, 4, 5, 6].map((i) => path.map((k) => k[i]!)))
+const [X, H, Z, YAW, PITCH, FOV] = [1, 2, 3, 4, 5, 6] as const
 
 export const look = { x: 0, z: 0, dx: 0, dz: -1 }
 
 export function applyCamera(cam: PerspectiveCamera, p: number, time: number, sway: { x: number; y: number }) {
-  const at = (k: number[]) => curve(P, k, p)
+  const part = PARTS[p < CUT ? 0 : 1]!
+  const at = (k: number) => curve(part[0]!, part[k]!, p)
   const x = at(X)
   const z = at(Z)
   // высота берётся по трём точкам впереди: камера не ныряет в холм

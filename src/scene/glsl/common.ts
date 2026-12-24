@@ -62,6 +62,7 @@ vec3 airColor(vec3 d){
 
 /* воздух: дымка по расстоянию и туман в низинах */
 vec3 air(vec3 col, vec3 w, float mul){
+  col = clamp(col, 0., 40.); /* один битый пиксель через свечение погасил бы весь кадр */
   vec3 r = w - cameraPosition; float d = length(r); r /= d;
   float haze = 1. - exp(-pow(d * uHaze / 2100., 1.15) * mul);
   float n = fbm2(w.xz*.006 + vec2(uTime*.012, uTime*.004)) - .5;
@@ -72,6 +73,8 @@ vec3 air(vec3 col, vec3 w, float mul){
   vec3 thin = mix(uMid, uTop, .42)*.80;
   return mix(col, mix(thin, airColor(r), smoothstep(.16, .78, f)), f);
 }
+
+float rimLight(vec3 n, vec3 r, float e){ return pow(clamp(1. - abs(dot(n, r)), 0., 1.), e); }
 
 /* тёплый свет костра */
 vec3 fireLight(vec3 w, vec3 n){

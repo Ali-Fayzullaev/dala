@@ -10,7 +10,8 @@ import { P_END, day } from '@/scene/progress'
 const LINES: Record<string, [number, number, number, number]> = {
   dawn: [-1, 0, 0.034, 0.054],
   hint: [-1, 0, 0.02, 0.045],
-  morning: [0.165, 0.187, 0.235, 0.258],
+  morning: [0.165, 0.187, 0.225, 0.243],
+  day: [0.3, 0.318, 0.408, 0.428],
 }
 
 /** Одна таймлиния на весь день: двигает p и показывает тексты. */

@@ -17,7 +17,7 @@ function Scene({ density, onReady }: { density: number; onReady: () => void }) {
   useEffect(() => {
     let alive = true
     const start = async () => {
-      const world = await createWorld(density)
+      const world = await createWorld(density, matchMedia('(pointer: coarse)').matches ? 5 : 12)
       if (!alive) return world.dispose()
       const stage = createStage(gl, scene, camera, world)
       const it = { world, stage, ready: false }
@@ -26,6 +26,7 @@ function Scene({ density, onReady }: { density: number; onReady: () => void }) {
       world.update(camera, 20, 0.016)
       await stage.prepare(() => alive)
       if (!alive) return
+      if (process.env.NODE_ENV === 'development') Object.assign(window, { dala: { world, camera } })
       it.ready = true
       onReady()
     }

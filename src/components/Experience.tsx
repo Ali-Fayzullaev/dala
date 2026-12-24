@@ -49,6 +49,11 @@ export function Experience() {
         <p className="morning" data-line="morning">
           {copy.morning}
         </p>
+        <p className="noon" data-line="day">
+          {copy.day.map((l) => (
+            <span key={l}>{l} </span>
+          ))}
+        </p>
         <footer>{copy.concept}</footer>
       </div>
     </main>
