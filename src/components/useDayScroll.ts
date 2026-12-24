@@ -1,0 +1,48 @@
+'use client'
+
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import Lenis from 'lenis'
+import { useEffect } from 'react'
+import { P_END, day } from '@/scene/progress'
+
+/** Когда виден каждый текст: появился, стоит, стоит, ушёл. В единицах p. */
+const LINES: Record<string, [number, number, number, number]> = {
+  dawn: [-1, 0, 0.034, 0.054],
+  hint: [-1, 0, 0.02, 0.045],
+  morning: [0.165, 0.187, 0.235, 0.258],
+}
+
+/** Одна таймлиния на весь день: двигает p и показывает тексты. */
+export function useDayScroll() {
+  useEffect(() => {
+    gsap.registerPlugin(ScrollTrigger)
+    const touch = matchMedia('(pointer: coarse)').matches
+    const lenis = new Lenis({ autoRaf: false, lerp: 0.085 })
+    const raf = (t: number) => lenis.raf(t * 1000)
+    lenis.on('scroll', ScrollTrigger.update)
+    gsap.ticker.add(raf)
+    gsap.ticker.lagSmoothing(0)
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        defaults: { ease: 'none' },
+        scrollTrigger: { trigger: 'main', start: 'top top', end: 'bottom bottom', scrub: touch ? 0.5 : true },
+      })
+      tl.fromTo(day, { p: 0 }, { p: P_END, duration: P_END }, 0)
+      document.querySelectorAll<HTMLElement>('[data-line]').forEach((el) => {
+        const l = LINES[el.dataset.line!]
+        if (!l) return
+        const [a, b, c, d] = l
+        if (a >= 0) tl.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: b - a }, a)
+        else gsap.set(el, { autoAlpha: 1 })
+        tl.fromTo(el, { autoAlpha: 1 }, { autoAlpha: 0, duration: d - c, immediateRender: false }, c)
+      })
+    })
+    return () => {
+      gsap.ticker.remove(raf)
+      ctx.revert()
+      lenis.destroy()
+      day.p = 0
+    }
+  }, [])
+}

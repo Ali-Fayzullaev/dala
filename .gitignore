@@ -1,0 +1,11 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+.playwright-mcp/
+# исходники моделей не коммитим
+assets-src/
+*.blend
+*.blend1
+screenshots/tmp*/

@@ -1,0 +1,185 @@
+:root {
+  --dawn: #2b3a5c;
+  --paper: #fff3e0;
+  --edge: clamp(1.25rem, 4.4vw, 4.5rem);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  background: var(--dawn);
+  color: var(--paper);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+
+.stage[data-ready='true'] .scene {
+  opacity: 1;
+}
+
+/* тень у нижней кромки держит контраст подписи весь день */
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 7.5rem;
+  background: linear-gradient(to top, rgb(14 24 38 / 0.72), rgb(14 24 38 / 0.42) 32%, transparent);
+  pointer-events: none;
+}
+
+.stage > :not(.scene) {
+  position: absolute;
+  z-index: 1;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dawn {
+  left: var(--edge);
+  bottom: calc(var(--edge) + 2.6rem);
+}
+
+.dawn span {
+  display: block;
+}
+
+.hint {
+  right: var(--edge);
+  bottom: calc(var(--edge) + 2.6rem);
+}
+
+.morning {
+  visibility: hidden;
+  left: var(--edge);
+  right: var(--edge);
+  top: 6.5svh;
+  color: #14304a;
+  text-wrap: balance;
+}
+
+footer {
+  left: var(--edge);
+  right: var(--edge);
+  bottom: 1.1rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+/* 1. Гуашь: книжная антиква с живым нажимом */
+[data-style='1'] {
+  font-family: var(--font-1), Georgia, serif;
+}
+[data-style='1'] .dawn {
+  font-size: clamp(1.35rem, 2.1vw, 2rem);
+  font-weight: 500;
+  line-height: 1.28;
+}
+[data-style='1'] .hint {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+[data-style='1'] .morning {
+  left: auto;
+  max-width: 13em;
+  text-align: right;
+  font-size: clamp(2.2rem, 4.2vw, 4rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+}
+
+/* 2. Плакат: узкий плотный гротеск, набор по центру */
+[data-style='2'] {
+  font-family: var(--font-2), 'Arial Narrow', sans-serif;
+}
+[data-style='2'] .dawn {
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: clamp(1.7rem, 3vw, 2.9rem);
+  font-weight: 600;
+  line-height: 1.02;
+}
+[data-style='2'] .hint {
+  left: 0;
+  right: 0;
+  bottom: calc(var(--edge) + 0.2rem);
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+[data-style='2'] .morning {
+  text-align: center;
+  font-size: clamp(3rem, 6vw, 6rem);
+  font-weight: 700;
+  line-height: 0.88;
+}
+[data-style='2'] footer {
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+/* 3. Ковыль: лёгкая римская прописная форма, много воздуха */
+[data-style='3'] {
+  font-family: var(--font-3), 'Palatino Linotype', serif;
+}
+[data-style='3'] .dawn {
+  font-size: clamp(1.5rem, 2.4vw, 2.35rem);
+  line-height: 1.22;
+}
+[data-style='3'] .hint {
+  font-size: 1.1875rem;
+}
+[data-style='3'] .morning {
+  text-align: right;
+  font-size: clamp(2.5rem, 5.4vw, 5.2rem);
+  line-height: 1.02;
+}
+[data-style='3'] footer {
+  font-size: 0.875rem;
+}
+
+@media (max-width: 640px) {
+  .hint {
+    right: auto;
+    left: var(--edge);
+    bottom: calc(var(--edge) + 3rem);
+  }
+  [data-style='2'] .hint {
+    bottom: calc(var(--edge) + 2.6rem);
+  }
+  .dawn {
+    bottom: calc(var(--edge) + 5.4rem);
+  }
+}
