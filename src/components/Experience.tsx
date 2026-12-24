@@ -5,19 +5,24 @@ import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 import { copy } from '@/content'
 import { chosen, P_END, pointer, STOPS } from '@/scene/progress'
 import { Booking } from './Booking'
+import { Dawn, Foot, Hint, Menu, Morning, Night, Noon, Stay } from './blocks'
 import { Replay } from './Replay'
+import { Sound } from './Sound'
+import { Picture } from './Still'
 import { goTo, useDayScroll } from './useDayScroll'
 
 const SceneCanvas = dynamic(() => import('./SceneCanvas'), { ssr: false })
 
-const link = (p: number) => ({
+const go = (id: 'top' | 'stay' | 'book') => ({
+  href: `#${id}`,
   onClick: (e: MouseEvent) => {
     e.preventDefault()
-    goTo(p)
+    goTo(id === 'top' ? 0 : STOPS[id])
   },
 })
+const pick = (i: number) => void (chosen.i = i)
 
-export function Experience() {
+export function Experience({ onFail }: { onFail: () => void }) {
   const [ready, setReady] = useState(false)
   const onReady = useCallback(() => setReady(true), [])
   useDayScroll()
@@ -41,67 +46,27 @@ export function Experience() {
   return (
     <main style={{ height: `${100 + P_END * 2600}vh` }}>
       <div className="stage" data-ready={ready} data-p-end={P_END}>
-        <div className="scene" aria-hidden="true">
-          <SceneCanvas density={1} onReady={onReady} />
+        <div className="poster" aria-hidden="true">
+          <Picture name="dawn" first />
         </div>
-        <nav>
-          <a href="#top" className="brand" {...link(0)}>
-            {copy.name}
-          </a>
-          <a href="#stay" {...link(STOPS.stay)}>
-            {copy.stay.title}
-          </a>
-          <a href="#book" {...link(STOPS.book)}>
-            {copy.book}
-          </a>
-        </nav>
-        <section className="dawn" data-line="dawn">
-          <h1 className="sr-only">{copy.name}</h1>
-          <p>
-            {copy.tagline.map((l) => (
-              <span key={l}>{l} </span>
-            ))}
-          </p>
-        </section>
-        <p className="hint" data-line="hint">
-          {copy.hint}
-        </p>
-        <p className="morning" data-line="morning">
-          {copy.morning}
-        </p>
-        <p className="noon" data-line="day">
-          {copy.day.map((l) => (
-            <span key={l}>{l} </span>
-          ))}
-        </p>
-        <section className="stay" id="stay" data-line="stay">
-          <h2>{copy.stay.title}</h2>
-          <ul>
-            {copy.stay.yurts.map((y, i) => {
-              const pick = (on: boolean) => () => void (chosen.i = on ? i : -1)
-              return (
-                <li key={y.name}>
-                  <a href="#book" {...link(STOPS.book)} onPointerEnter={pick(true)} onPointerLeave={pick(false)} onFocus={pick(true)} onBlur={pick(false)}>
-                    <strong>{y.name}</strong>
-                    <span>{y.about}</span>
-                    <em>{y.price}</em>
-                  </a>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-        <p className="night" data-line="night">
-          {copy.night.map((l) => (
-            <span key={l}>{l} </span>
-          ))}
-        </p>
+        <div className="scene" aria-hidden="true">
+          <SceneCanvas onReady={onReady} onFail={onFail} />
+        </div>
+        <Menu go={go} />
+        <Dawn />
+        <Hint />
+        <Morning />
+        <Noon />
+        <Stay go={go} onPick={pick} />
+        <Night />
         <section className="hearth" id="book" data-line="hearth">
           <h2>{copy.hearth.title}</h2>
           <Booking />
           <Replay />
         </section>
-        <footer>{copy.concept}</footer>
+        <Foot>
+          <Sound />
+        </Foot>
       </div>
     </main>
   )

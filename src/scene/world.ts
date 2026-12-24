@@ -49,6 +49,8 @@ export async function createWorld(density: number, horses: number) {
   const ray = new Vector3()
   const held = new Vector3()
   let height = 768
+  let level = 0
+  let size: [number, number] = [1366, 768]
   const ptr = { x: 0, z: 0, on: 0 }
 
   /** Точка земли под курсором: короткий шаг вдоль луча. */
@@ -97,7 +99,14 @@ export async function createWorld(density: number, horses: number) {
     shared,
     resize(w: number, h: number) {
       height = h
-      water.resize(w, h, horses > 5)
+      size = [w, h]
+      water.resize(w, h, horses > 5 && level === 0, [0.5, 0.4, 0.3][level])
+    },
+    /** 0 полная красота, 1 и 2 — меньше травы и мягче отражение. */
+    setLevel(n: number) {
+      level = n
+      grass.thin([1, 0.62, 0.36][n]!)
+      this.resize(...size)
     },
     /** Снимок зеркального мира. Делается до основного кадра и только пока озеро видно. */
     reflect(gl: WebGLRenderer, scene: Scene, cam: PerspectiveCamera) {

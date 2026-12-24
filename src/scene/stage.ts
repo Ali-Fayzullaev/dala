@@ -99,6 +99,11 @@ export function createStage(gl: WebGLRenderer, scene: Scene, camera: Perspective
       composer.setSize(w, h, false)
       world.resize(w * gl.getPixelRatio(), h * gl.getPixelRatio())
     },
+    setLevel(n: number) {
+      composer.multisampling = [4, 2, 0][n]!
+      bloom.intensity = n > 1 ? 0.45 : 0.55
+      world.setLevel(n)
+    },
     dispose() {
       composer.dispose()
       world.dispose()

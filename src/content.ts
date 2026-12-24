@@ -24,5 +24,7 @@ export const copy = {
   },
   replay: 'Прожить день ещё раз',
   book: 'Забронировать',
+  sound: 'Звук',
+  credits: 'Источники',
   concept: 'Концепт. Место вымышлено, цены примерные. Дизайн и разработка: Ali Fayzullaev',
 } as const

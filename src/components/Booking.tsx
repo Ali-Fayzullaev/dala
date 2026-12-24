@@ -54,7 +54,7 @@ export function Booking() {
   )
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={submit} method="dialog" noValidate>
       {field('name', hearth.name, { type: 'text', autoComplete: 'given-name' })}
       {field('date', hearth.date, { type: 'date' })}
       {field('guests', hearth.guests, { type: 'number', min: 1, max: 5, inputMode: 'numeric', defaultValue: 2 })}

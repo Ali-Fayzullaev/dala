@@ -3,43 +3,61 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import type { PerspectiveCamera } from 'three'
+import { createPacer } from '@/scene/pacer'
 import { createStage, type Stage } from '@/scene/stage'
 import { createWorld, type World } from '@/scene/world'
 
-function Scene({ density, onReady }: { density: number; onReady: () => void }) {
+type Props = { onReady: () => void; onFail: () => void }
+/** Плотность пикселей для каждого уровня качества. */
+const DPR = [1.5, 1.1, 0.8] as const
+
+function Scene({ onReady, onFail }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const size = useThree((s) => s.size)
   const dpr = useThree((s) => s.viewport.dpr)
-  const live = useRef<{ world: World; stage: Stage; ready: boolean } | null>(null)
+  const setDpr = useThree((s) => s.setDpr)
+  const live = useRef<{ world: World; stage: Stage; pace: (dt: number) => void; ready: boolean } | null>(null)
 
   useEffect(() => {
     let alive = true
     const start = async () => {
-      const world = await createWorld(density, matchMedia('(pointer: coarse)').matches ? 5 : 12)
+      const phone = matchMedia('(pointer: coarse)').matches
+      const world = await createWorld(phone ? 0.75 : 1, phone ? 5 : 12)
       if (!alive) return world.dispose()
       const stage = createStage(gl, scene, camera, world)
-      const it = { world, stage, ready: false }
+      const setLevel = (n: number) => {
+        stage.setLevel(n)
+        setDpr(Math.min(devicePixelRatio, DPR[n]!))
+      }
+      const it = { world, stage, pace: createPacer(setLevel), ready: false }
       live.current = it
       scene.add(world.root)
       world.update(camera, 20, 0.016)
       await stage.prepare(() => alive)
       if (!alive) return
-      if (process.env.NODE_ENV === 'development') Object.assign(window, { dala: { world, camera } })
+      if (process.env.NODE_ENV === 'development') Object.assign(window, { dala: { world, camera, setLevel } })
       it.ready = true
       onReady()
     }
-    void start()
+    // не загрузилась модель или пропал контекст: показываем готовые кадры
+    start().catch((e: unknown) => {
+      console.error(e)
+      if (alive) onFail()
+    })
+    const lost = () => alive && onFail()
+    gl.domElement.addEventListener('webglcontextlost', lost)
     return () => {
       alive = false
+      gl.domElement.removeEventListener('webglcontextlost', lost)
       if (live.current) {
         scene.remove(live.current.world.root)
         live.current.stage.dispose()
       }
       live.current = null
     }
-  }, [density, gl, scene, camera, onReady])
+  }, [gl, scene, camera, setDpr, onReady, onFail])
 
   useEffect(() => live.current?.stage.resize(size.width, size.height), [size, dpr])
 
@@ -47,6 +65,7 @@ function Scene({ density, onReady }: { density: number; onReady: () => void }) {
   useFrame((state, delta) => {
     const it = live.current
     if (!it?.ready) return
+    it.pace(delta)
     it.world.update(camera, state.clock.elapsedTime + 20, Math.min(delta, 0.05))
     it.stage.render(delta)
   }, 1)
@@ -54,15 +73,15 @@ function Scene({ density, onReady }: { density: number; onReady: () => void }) {
   return null
 }
 
-export default function SceneCanvas({ density, onReady }: { density: number; onReady: () => void }) {
+export default function SceneCanvas(props: Props) {
   return (
     <Canvas
       flat
-      dpr={[1, 1.5]}
+      dpr={[1, DPR[0]]}
       camera={{ fov: 42, near: 0.12, far: 9000 }}
       gl={{ antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' }}
     >
-      <Scene density={density} onReady={onReady} />
+      <Scene {...props} />
     </Canvas>
   )
 }

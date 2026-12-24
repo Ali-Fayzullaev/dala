@@ -96,8 +96,8 @@ export function createWater(kit: MaterialKit) {
     mesh,
     /** 1 обычная рябь, 0 чистое зеркало */
     calm,
-    resize(w: number, h: number, full: boolean) {
-      target.setSize(Math.max(4, Math.round(w * 0.5)), Math.max(4, Math.round(h * 0.5)))
+    resize(w: number, h: number, full: boolean, scale = 0.5) {
+      target.setSize(Math.max(4, Math.round(w * scale)), Math.max(4, Math.round(h * scale)))
       sharp.setSize(full ? w : 4, full ? h : 4)
     },
     reflect(gl: WebGLRenderer, scene: Scene, cam: PerspectiveCamera, close: boolean) {

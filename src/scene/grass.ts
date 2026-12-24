@@ -250,6 +250,7 @@ const MOTES = { count: 220, s: 0.016 }
 export function createGrass(kit: MaterialKit, density: number) {
   const root = new Group()
   const geos: InstancedBufferGeometry[] = []
+  const counts: number[] = []
   const followers: { c: Vector2; ahead: number }[] = []
 
   const add = (g: InstancedBufferGeometry, count: number, seed: number, o: { v: string; f: string; r: number[]; b: number[]; ahead: number; order: number; soft?: boolean }) => {
@@ -257,6 +258,7 @@ export function createGrass(kit: MaterialKit, density: number) {
     g.setAttribute('aSeed', seeds(n, seed))
     g.instanceCount = n
     geos.push(g)
+    counts.push(n)
     const c = new Vector2()
     followers.push({ c, ahead: o.ahead })
     const m = kit.make({
@@ -288,6 +290,8 @@ export function createGrass(kit: MaterialKit, density: number) {
     follow(x: number, z: number, dx: number, dz: number) {
       followers.forEach((f) => f.c.set(x + dx * f.ahead, z + dz * f.ahead))
     },
+    /** Доля травы: на слабой видеокарте её меньше. */
+    thin: (k: number) => geos.forEach((g, i) => (g.instanceCount = Math.round(counts[i]! * k))),
     dispose: () => geos.forEach((g) => g.dispose()),
   }
 }

@@ -1,5 +1,5 @@
-import { Experience } from '@/components/Experience'
+import { Day } from '@/components/Day'
 
 export default function Page() {
-  return <Experience />
+  return <Day />
 }

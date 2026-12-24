@@ -16,9 +16,6 @@ const LINES: Record<string, [number, number, number, number]> = {
   night: [0.738, 0.755, 0.795, 0.81],
   hearth: [0.93, 0.95, 2, 3],
 }
-/** На светлом небе меню тёмное, в остальное время светлое. */
-const BRIGHT: [number, number][] = [[0.105, 0.475]]
-
 let scroller: Lenis | null = null
 /** Плавно перелистывает день до нужного часа. */
 export function goTo(p: number) {
@@ -31,6 +28,9 @@ export function goTo(p: number) {
 export function useDayScroll() {
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger)
+    // день всегда начинается с рассвета
+    history.scrollRestoration = 'manual'
+    window.scrollTo(0, 0)
     const touch = matchMedia('(pointer: coarse)').matches
     const lenis = new Lenis({ autoRaf: false, lerp: 0.085 })
     scroller = lenis
@@ -44,11 +44,6 @@ export function useDayScroll() {
         scrollTrigger: { trigger: 'main', start: 'top top', end: 'bottom bottom', scrub: touch ? 0.5 : true },
       })
       tl.fromTo(day, { p: 0 }, { p: P_END, duration: P_END }, 0)
-      const stage = document.querySelector<HTMLElement>('.stage')!
-      tl.eventCallback('onUpdate', () => {
-        const tone = BRIGHT.some(([a, b]) => day.p > a && day.p < b) ? 'day' : 'dusk'
-        if (stage.dataset.tone !== tone) stage.dataset.tone = tone
-      })
       document.querySelectorAll<HTMLElement>('[data-line]').forEach((el) => {
         const l = LINES[el.dataset.line!]
         if (!l) return

@@ -30,6 +30,15 @@ body {
   overflow: hidden;
 }
 
+.poster img,
+.frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .scene {
   position: absolute;
   inset: 0;
@@ -42,28 +51,25 @@ body {
 }
 
 /* тень у нижней кромки держит контраст подписи весь день */
-.stage::after {
+.stage::after,
+.frame::after {
   content: '';
   position: absolute;
   inset: auto 0 0;
   height: 7.5rem;
-  background: linear-gradient(to top, rgb(14 24 38 / 0.72), rgb(14 24 38 / 0.42) 32%, transparent);
+  background: linear-gradient(to top, rgb(14 24 38 / 0.82), rgb(14 24 38 / 0.58) 36%, transparent);
   pointer-events: none;
 }
 
-.stage::before {
+.stage::before,
+.frame::before {
   content: '';
   position: absolute;
   z-index: 1;
   inset: 0 0 auto;
-  height: 6.5rem;
-  background: linear-gradient(to bottom, rgb(14 20 38 / 0.5), transparent);
+  height: 8.5rem;
+  background: linear-gradient(to bottom, rgb(12 28 52 / 0.7), rgb(12 28 52 / 0.56) 38%, rgb(12 28 52 / 0.2) 70%, transparent);
   pointer-events: none;
-  transition: opacity 0.5s;
-}
-
-.stage[data-tone='day']::before {
-  opacity: 0;
 }
 
 a {
@@ -82,11 +88,6 @@ nav {
   display: flex;
   gap: clamp(1.1rem, 2.4vw, 2.4rem);
   font-size: 1.1875rem;
-  transition: color 0.5s;
-}
-
-.stage[data-tone='day'] nav {
-  color: #14304a;
 }
 
 nav a {
@@ -104,7 +105,8 @@ nav a:hover {
   margin-right: auto;
 }
 
-.stage > :not(.scene) {
+.stage > :not(.scene, .poster),
+.frame > :not(picture) {
   position: absolute;
   z-index: 1;
 }
@@ -142,9 +144,13 @@ nav a:hover {
 }
 
 footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
   left: var(--edge);
   right: var(--edge);
-  bottom: 1.1rem;
+  bottom: 0.9rem;
   font-size: 0.875rem;
   line-height: 1.35;
 }
@@ -466,4 +472,116 @@ form button:hover {
 
 .hearth:has(.replay) > :not(.replay, .blink) {
   visibility: hidden;
+}
+
+.sound {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  margin-bottom: -0.4rem;
+  padding: 0;
+  font-size: 1rem;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.sound svg {
+  width: 1.4rem;
+}
+
+.sound path {
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* страница из готовых кадров */
+.frame {
+  position: relative;
+  min-height: max(100svh, 42rem);
+  overflow: hidden;
+}
+
+.frame > * {
+  visibility: visible;
+}
+
+.still > nav,
+.still > footer {
+  position: fixed;
+  z-index: 3;
+}
+
+.still > nav::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 6rem;
+  background: linear-gradient(to bottom, rgb(14 20 38 / 0.74), transparent);
+  pointer-events: none;
+}
+
+.still > footer::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 5rem;
+  background: linear-gradient(to top, rgb(14 24 38 / 0.8), transparent);
+  pointer-events: none;
+}
+
+.credits {
+  max-width: 62rem;
+  min-height: 100svh;
+  padding: 1.7rem var(--edge) 4rem;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+
+.credits h1 {
+  margin: 3.5rem 0 1.6rem;
+  font-weight: 400;
+  font-size: clamp(2.3rem, 4.2vw, 4rem);
+  line-height: 1;
+}
+
+.credits table {
+  width: 100%;
+  margin-bottom: 2.4rem;
+  border-collapse: collapse;
+}
+
+.credits th,
+.credits td {
+  padding: 0.55rem 1.5rem 0.55rem 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+.credits th {
+  color: #ffd39b;
+}
+
+.credits p {
+  max-width: 44rem;
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 640px) {
+  .credits thead {
+    display: none;
+  }
+  .credits tr,
+  .credits td {
+    display: block;
+    padding: 0;
+  }
+  .credits tr {
+    margin-bottom: 1.3rem;
+  }
 }
