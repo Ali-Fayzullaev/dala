@@ -39,6 +39,9 @@ export const REEDS: Plan = {
   bare: (x, z) => shoreAt(x, z) < -0.3 || Math.abs(x + 1.4 - (z + 402) * -0.28) < 0.7 + Math.max(0, -z - 402) * 0.5,
 }
 const SHOAL_Z = -431
+/** Секунды бега: первый конь у правого края узкого кадра; последний вышел за левый. */
+const NEAR = 2.2
+const GONE = 11
 const run = (x: number, dz: number, size: number, coat: number, phase: number): Horse => ({ x, z: SHOAL_Z + dz, size, coat, gait: 'canter', phase })
 const HERD: Horse[] = [run(0, 0, 1.04, 1, 0.1), run(2.7, -1.3, 1, 0, 0.52), run(4.6, 0.7, 0.97, 2, 0.8), run(7.4, -0.5, 1.05, 0, 0.3), run(8.8, 1.2, 0.72, 2, 0.05), run(10.8, -1.7, 1, 4, 0.66), run(13, 0.3, 1.02, 3, 0.4), run(15.6, -0.9, 0.98, 1, 0.9), run(19.4, 0.5, 1.03, 0, 0.22), run(21.6, -1.1, 0.95, 2, 0.58)]
 const mix3 = (a: readonly number[], b: readonly number[], k: number) => a.map((v, i) => lerp(v, b[i]!, k)) as [number, number, number]
@@ -75,6 +78,7 @@ export async function createLake(camera: PerspectiveCamera, phone: boolean): Pro
     scene.add(m)
   })
   let chase = 0
+  let last = 0
   const rig = createRig(KEYS, { still: (p) => Math.min(1, Math.abs(p - CROSS) / 0.03) })
   scene.updateMatrixWorld(true)
   return {
@@ -91,7 +95,14 @@ export async function createLake(camera: PerspectiveCamera, phone: boolean): Pro
       s.uLight.value.set(...mix3([6, 3.4, 1.6], [5.2, 2, 0.7], k))
       s.uMist.value = 0.7
       // табун вступает, когда камера выходит на воду, и дальше бежит своим ходом
-      chase = p > 0.535 ? chase + dt : p < 0.5 ? 0 : chase > 0 ? chase + dt : 0
+      const tall = camera.aspect < 1
+      const enter = tall ? 0.515 : 0.535
+      if (p < 0.5) chase = 0
+      // узкий кадр видит полосу в десять метров: табун уже у его края
+      else if (chase > 0 || p > enter) chase = Math.max(chase, tall ? NEAR : 0) + dt
+      // долго читали цены, и табун ушёл: на прощание проходит ещё раз
+      if (tall && p > 0.578 && last <= 0.578 && chase > GONE) chase = NEAR + 0.7
+      last = p
       clock.value = chase
       herd.forEach((m) => (m.visible = chase > 0 && p < 0.634))
       reeds.cull(camera.position.z)
@@ -102,7 +113,7 @@ export async function createLake(camera: PerspectiveCamera, phone: boolean): Pro
       water.calm.value = 1 - step(0.612, 0.646, p)
       under.show.value = step(0.628, 0.646, p)
       const prices = step(0.495, 0.525, p) * (1 - step(0.595, 0.62, p))
-      water.glint.value = camera.aspect < 1 ? 1 - 0.9 * prices : 1
+      water.quiet.value = tall ? prices : 0
       // выдержка растёт вслед за темнотой, а не раньше неё
       return { exposure: lerp(0.4, 0.5, k) * Math.pow(5.2, step(0.624, 0.646, p) ** 1.5), foot: prices }
     },
