@@ -19,6 +19,7 @@
 | Рассвет, камень: [Rock 07](https://polyhaven.com/a/rock_07) | Jenelle van Heerden, Poly Haven | CC0 1.0 |
 | Рассвет, валун: [Rock 09](https://polyhaven.com/a/rock_09) | Jenelle van Heerden, Poly Haven | CC0 1.0 |
 | Рассвет, лошадь: [Arabian Horse](https://grab3d.com/models/animals/arabian-horse/) | Grab3D, сетка создана с помощью ИИ | CC0 1.0 |
+| Рассвет, гнедая лошадь: [Horse](https://grab3d.com/models/animals/horse/) | Grab3D, сетка создана с помощью ИИ | CC0 1.0 |
 | Рассвет, рельеф гор: [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) | DLR, Airbus Defence and Space, ESA | бесплатная лицензия COP-DEM-GLO-30-F с указанием источника |
 | Рассвет, цвет гор: [Copernicus Sentinel-2](https://dataspace.copernicus.eu/) | Европейский союз, ESA | свободное использование с указанием источника |
 

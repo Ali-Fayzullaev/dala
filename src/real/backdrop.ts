@@ -14,9 +14,9 @@ export function createBackdrop(kit: Real) {
       vec3 d = normalize(vDir); float az = atan(d.x, -d.z), el = asin(d.y);
       float ang = acos(clamp(dot(d, uSun), -1., 1.));
       /* выдержка по солнцу: вдали от него небо плотное, серо-голубое */
-      vec3 sky = skyAt(az, el, 0.)*mix(.46, 1.05, exp(-ang*ang*5.5));
+      vec3 sky = skyFlow(az, el, 0.)*mix(.46, mix(1.05, .62, clamp((uSun.y - .10)/.045, 0., 1.)), exp(-ang*ang*5.5));
       /* диск солнца в натуральную величину, вокруг ореол воздуха */
-      sky += uLight*(220.*(1. - smoothstep(.0042, .0056, ang)) + 5.*exp(-ang*42.) + .34*exp(-ang*9.));
+      sky += uLight*(220.*(1. - smoothstep(.0042, .0056, ang)) + 5.*exp(-ang*42.) + mix(.36, .16, clamp((uSun.y - .10)/.045, 0., 1.))*exp(-ang*9.));
       vec2 uv = vec2(az/2.0944 + .5, (.418879 - el)/.445059);
       vec3 col = sky;
       if(uv.y > 0.){
@@ -33,7 +33,7 @@ export function createBackdrop(kit: Real) {
       }
       gl_FragColor = vec4(col, 1.);
     }`,
-    { uA: { value: kit.pics['mnt-a'] }, uS: { value: kit.pics['mnt-s0'] } },
+    { uA: { value: kit.pics['mnt-a']! }, uS: { value: kit.pics['mnt-s0']! } },
     false,
   )
   m.depthWrite = m.depthTest = false
@@ -109,7 +109,7 @@ function picture(kit: Real, a: 'letters' | 'yurts', x0: number, x1: number, y0: 
       vec3 c = toLin(a.rgb)*uAmb*uR.z + toLin(texture2D(uS, uv).rgb)*uLight*uR.w;
       gl_FragColor = vec4(air(c, vW, 1.)*a.a, a.a);
     }`,
-    { uA: { value: kit.pics[`${a}-a`] }, uS: { value: kit.pics[`${a}-s0`] }, uR: { value: [...rect, ...(a === 'letters' ? [0.5, 1.15] : [0.95, 1.9])] } },
+    { uA: { value: kit.pics[`${a}-a`]! }, uS: { value: kit.pics[`${a}-s0`]! }, uR: { value: [...rect, ...(a === 'letters' ? [0.5, 1.15] : [0.95, 1.9])] } },
   )
   const mesh = new Mesh(new PlaneGeometry(1, 1), m)
   mesh.scale.set(x1 - x0, y1 - y0, 1)

@@ -32,7 +32,9 @@ float ground(vec2 q){ float x = q.x, z = q.y;
     + 1.25*ga((z+51.)/15.)*ga((x+24.)/34.) + 4.2*ga((z+163.)/30.)*ga((x-34.)/72.) - .5*ga((z+26.)/13.); }`
 
 /** Высота солнца: в начале оно выходит из-за гребня. */
-export const sunEl = (p: number) => curve([0, 0.03, 0.07, 0.15], [4.75, 5.5, 6.7, 9.2], p)
+export const sunEl = (p: number) => curve([0, 0.025, 0.06, 0.15], [4.62, 5.35, 6.4, 8.4], p)
+/** Где сейчас граница света на лугу, метры по z. */
+export const front = (p: number) => curve([0, 0.012, 0.035, 0.062], [-175, -120, -30, 40], p)
 
 /** Свет дня: рассеянный от неба и прямой от солнца, в единицах HDRI. */
 export function lightAt(p: number) {
@@ -40,16 +42,16 @@ export function lightAt(p: number) {
   const mix = (a: readonly number[], b: readonly number[]) => a.map((v, i) => lerp(v, b[i]!, k)) as [number, number, number]
   return {
     amb: mix([0.5, 0.52, 0.62], [0.64, 0.66, 0.74]),
-    sun: mix([4.2, 2.15, 0.92], [6.2, 4.1, 2.3]),
+    sun: mix([4.4, 2.2, 0.92], [5.6, 3.7, 2.1]),
     /** Выдержка: снимаем против света, поэтому земля остаётся в тени. */
-    exposure: lerp(0.5, 0.46, k),
+    exposure: lerp(0.52, 0.42, k),
     mist: lerp(0.8, 0.45, k),
   }
 }
 
 /** Камера: медленный шаг вперёд на уровне груди. */
 export function cameraAt(p: number, time: number) {
-  const z = curve([0, 0.04, 0.08, 0.12, 0.16], [4, -0.5, -5.2, -10, -14.5], p)
+  const z = curve([0, 0.04, 0.08, 0.12, 0.16], [4, -3, -11, -19.5, -27], p)
   const x = curve([0, 0.08, 0.16], [0, -0.25, -0.7], p)
   // рука оператора: дрожь очень слабая и неровная
   const hand = (a: number, b: number) => Math.sin(time * a) * 0.6 + Math.sin(time * b + 1.7) * 0.4
@@ -66,3 +68,25 @@ export const sunDir = (p: number): [number, number, number] => {
   const a = SUN_AZ * RAD
   return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]
 }
+
+const f = (v: number) => v.toFixed(3)
+/** Прямое солнце рассвета: тени букв и юрт, граница света, полосы от далёкого гребня. */
+export const SHADE = /* glsl */ `
+/* прямое солнце: тень букв и юрт ложится по лучу, край мягче с расстоянием */
+float sunAt(vec3 p){
+  float v = 1.;
+  float t = (${f(LETTERS.z)} - p.z)/uSun.z;
+  if(t > 0.){
+    vec3 h = p + uSun*t; vec2 uv = vec2((h.x - ${f(LETTERS.x0)})/${f(LETTERS.x1 - LETTERS.x0)}, (${f(LETTERS.y1)} - h.y + .8)/${f(LETTERS.y1 - LETTERS.y0)});
+    if(uv.x > 0. && uv.x < 1. && uv.y > 0.) v *= 1. - textureLod(uShade, min(uv, .97), log2(1. + t*.16)).a;
+  }
+${YURTS.map(
+  (y) => /* glsl */ `  { float t = (${f(y.z)} - p.z)/uSun.z; if(t > 0.){ vec3 h = p + uSun*t; vec2 q = vec2((h.x - ${f(y.x)})/${f(YURT_BOX.half * 0.86)}, max(h.y - .5, 0.)/2.6); float s = .05 + t*.004; v *= smoothstep(1. - s, 1. + s, length(q*vec2(1., 1.) + vec2(0., q.x*q.x*.35))); } }`,
+).join('\n')}
+  /* неровности далёкого гребня: свет ложится широкими полосами */
+  float band = vn(vec2(p.x*.031 - p.z*.007 + 3., p.z*.011));
+  /* солнце встаёт, и граница тени хребта бежит по лугу к зрителю */
+  float edge = p.z + (vn(vec2(p.x*.06, 3.)) + vn(vec2(p.x*.19, 8.))*.5 - .7)*22. - max(p.y, 0.)*3.;
+  v *= 1. - smoothstep(uFront - 9., uFront + 13., edge);
+  return v*mix(.35, 1., smoothstep(.22, .55, band));
+}`

@@ -2,7 +2,6 @@ import { InstancedBufferAttribute, InstancedBufferGeometry, Float32BufferAttribu
 import { pace } from '@/scene/pace'
 import { pointer } from '@/scene/progress'
 import type { Real } from './kit'
-import { groundAt, HERD_Z, LETTERS, YURTS } from './place'
 
 /** Плитки атласа: место в пикселях, ширина и высота в метрах. */
 const TILE = (i: number): [number, number, number, number, number, number] => {
@@ -36,17 +35,37 @@ const noise = (x: number, y: number) => {
   return m(m(hash(i, j), hash(i + 1, j), u), m(hash(i, j + 1), hash(i + 1, j + 1), u), v)
 }
 
+/** План луга одной сцены. */
+export type Plan = {
+  ground: (x: number, z: number) => number
+  /** Полоса: от z, до z, кустов на метр, доля широких полос, рост. */
+  belts: readonly (readonly [number, number, number, number, number])[]
+  /** Полуширина луга на глубине z. */
+  half: (z: number) => number
+  /** Глубины между слоями: слой k рисуется под номером k·10. */
+  cuts: readonly number[]
+  /** Начиная с этого слоя стебли гнутся плавно. */
+  near: number
+  /** Юрты: вокруг вытоптано. */
+  yurts?: readonly { x: number; z: number }[]
+  /** Густая кромка у подножия: x0, x1, z. */
+  fringe?: readonly [number, number, number]
+  /** Где траве расти нельзя: вода, тропа. */
+  bare?: (x: number, z: number) => boolean
+  /** Доля ковыля: больше порог, меньше ковыля. */
+  stipa?: number
+}
 type Tuft = { x: number; z: number; size: number; tile: number; seed: number }
 
 /** Расстановка: ковыль растёт пятнами, между ними типчак, полынь, сухостой, проплешины с камнями. */
-async function sow(density: number) {
+async function sow(density: number, plan: Plan) {
+  const { half, yurts = [], fringe, bare: closed, stipa = 0.56 } = plan
   const rnd = random(77)
   const out: Tuft[] = []
   const pick = (a: number[]) => a[Math.floor(rnd() * a.length)]!
-  const free = (x: number, z: number, r: number) => YURTS.every((y) => Math.hypot(x - y.x, (z - y.z) * 1.1) > 3 + r)
+  const free = (x: number, z: number, r: number) => yurts.every((y) => Math.hypot(x - y.x, (z - y.z) * 1.1) > 3 + r)
   /** Полоса от z0 до z1: шт. на квадратный метр, wide — доля широких полос. */
   const belt = async (z0: number, z1: number, per: number, wide: number, size: number) => {
-    const half = (z: number) => 3 + (6 - z) * 0.86
     const area = (z0 - z1) * (half(z0) + half(z1))
     const n = Math.round(area * per * density)
     for (let i = 0; i < n; i++) {
@@ -57,6 +76,7 @@ async function sow(density: number) {
       const field = noise(x / 6.5 + 3, z / 8) * 0.65 + noise(x / 2.1, z / 2.6) * 0.35
       const bare = noise(x / 2.6 + 50, z / 3.4 + 9)
       const seed = rnd()
+      if (closed?.(x, z)) continue
       if (!free(x, z, wide && seed < wide ? 1.4 : 0.35)) continue
       let tile: number
       let s = size * (0.72 + 0.55 * rnd())
@@ -65,13 +85,13 @@ async function sow(density: number) {
         if (rnd() < 0.62) continue
         tile = rnd() < 0.34 ? 16 : pick(LOW)
         if (tile === 16) s = 0.3 + 0.45 * rnd()
-      } else if (field > 0.56) tile = rnd() < 0.7 ? pick(STIPA) : rnd() < 0.5 ? pick(THIN) : pick(LEAFY)
+      } else if (field > stipa) tile = rnd() < 0.7 ? pick(STIPA) : rnd() < 0.5 ? pick(THIN) : pick(LEAFY)
       else {
         const r = rnd()
         tile = r < 0.5 ? pick(LEAFY) : r < 0.70 ? pick(LOW) : r < 0.80 ? pick(DRY) : r < 0.92 ? pick(THIN) : pick(STIPA)
       }
       // у юрт трава вытоптана
-      const worn = Math.min(...YURTS.map((y) => Math.hypot((x - y.x) / 6.5, (z - y.z - 3) / 7)))
+      const worn = Math.min(9, ...yurts.map((y) => Math.hypot((x - y.x) / 6.5, (z - y.z - 3) / 7)))
       if (worn < 1) {
         s *= 0.35 + 0.5 * worn
         if (tile > 13) continue
@@ -79,14 +99,10 @@ async function sow(density: number) {
       out.push({ x, z, size: s, tile, seed: rnd() })
     }
   }
-  await belt(5, -24, 13, 0, 0.92)
-  await belt(-24, -48, 4.2, 0.12, 0.98)
-  await belt(-48, -95, 1.7, 0.5, 1)
-  await belt(-95, -200, 0.8, 0.85, 1.1)
-  await belt(-200, -300, 0.2, 1, 1.3)
+  for (const b of plan.belts) await belt(...b)
   // густая кромка у подножия букв и юрт
-  for (let i = 0; i < 700 * density; i++) out.push({ x: LETTERS.x0 + rnd() * (LETTERS.x1 - LETTERS.x0), z: LETTERS.z + 0.5 + rnd() ** 2 * 14, size: 0.9 + 0.7 * rnd(), tile: rnd() < 0.8 ? 15 : 14, seed: rnd() })
-  YURTS.forEach((y) => {
+  if (fringe) for (let i = 0; i < 700 * density; i++) out.push({ x: fringe[0] + rnd() * (fringe[1] - fringe[0]), z: fringe[2] + 0.5 + rnd() ** 2 * 14, size: 0.9 + 0.7 * rnd(), tile: rnd() < 0.8 ? 15 : 14, seed: rnd() })
+  yurts.forEach((y) => {
     for (let i = 0; i < 46; i++) {
       const a = (rnd() - 0.5) * Math.PI * 1.1
       if (Math.abs(a + 0.1) < 0.2) continue
@@ -147,20 +163,18 @@ void main(){
   gl_FragColor = vec4(air(c, vW, 1.)*a.a, a.a);
 }`
 
-/** Границы слоёв луга. Слой k рисуется под номером k·10, предметы между слоями получают номера посередине. */
-const CUTS = [-Infinity, LETTERS.z + 0.2, -100, YURTS[1].z, YURTS[0].z, HERD_Z - 1.5, HERD_Z + 1.5, Infinity]
-
-export async function createMeadow(kit: Real, density: number) {
-  const tufts = await sow(density)
+export async function createMeadow(kit: Real, density: number, plan: Plan) {
+  const tufts = await sow(density, plan)
   const keep = { value: 1 }
   const ptr = { value: new Vector3() }
   const ray = new Vector3()
   const m = kit.make(
     VERT,
-    /* glsl */ `float textureQueryLod_(vec2 uv){ vec2 p = uv*vec2(TEX); vec2 a = dFdx(p), b = dFdy(p); return .5*log2(max(max(dot(a,a), dot(b,b)), 1e-8)); }`.replace('TEX', `${(kit.pics['grass-a'].image as ImageBitmap).width}., ${(kit.pics['grass-a'].image as ImageBitmap).height}.`) + FRAG,
-    { uA: { value: kit.pics['grass-a'] }, uS: { value: kit.pics['grass-s0'] }, uKeep: keep, uPtr: ptr },
+    /* glsl */ `float textureQueryLod_(vec2 uv){ vec2 p = uv*vec2(TEX); vec2 a = dFdx(p), b = dFdy(p); return .5*log2(max(max(dot(a,a), dot(b,b)), 1e-8)); }`.replace('TEX', `${(kit.pics['grass-a']!.image as ImageBitmap).width}., ${(kit.pics['grass-a']!.image as ImageBitmap).height}.`) + FRAG,
+    { uA: { value: kit.pics['grass-a']! }, uS: { value: kit.pics['grass-s0']! }, uKeep: keep, uPtr: ptr },
   )
-  const cuts = CUTS
+  const cuts = [-Infinity, ...plan.cuts, Infinity]
+  const groundAt = plan.ground
   const rnd = random(5)
   const layers = cuts.slice(0, -1).map((from, k) => {
     const mine = tufts.filter((t) => t.z >= from && t.z < cuts[k + 1]!)
@@ -175,7 +189,7 @@ export async function createMeadow(kit: Real, density: number) {
       size.set([mw * t.size, mh * t.size, (rnd() - 0.5) * (t.tile > 13 ? 0.25 : 0.9)], i * 3)
     })
     const g = new InstancedBufferGeometry()
-    const steps = k >= 6 ? 5 : 2
+    const steps = k >= plan.near ? 5 : 2
     const p: number[] = []
     const ix: number[] = []
     for (let i = 0; i <= steps; i++) p.push(0, i / steps, 0, 1, i / steps, 0)

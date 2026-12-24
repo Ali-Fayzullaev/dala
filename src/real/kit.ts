@@ -1,11 +1,12 @@
-import { CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type IUniform } from 'three'
+import { CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type IUniform, type Texture } from 'three'
 import type { Pictures } from './assets'
-import { REAL } from './glsl'
+import { real, type Place } from './glsl'
 
 export type Real = ReturnType<typeof createReal>
 
 /** Общие величины кадра и материалы: у всех одно небо, один ветер и один свет. */
-export function createReal(pics: Pictures) {
+export function createReal(pics: Pictures, place: Place, shade = pics['letters-a']) {
+  const REAL = real(place)
   const shared = {
     uTime: { value: 0 },
     uSun: { value: new Vector3(0, 0.1, -1) },
@@ -14,11 +15,13 @@ export function createReal(pics: Pictures) {
     uLift: { value: 0 },
     uMist: { value: 1 },
     uSky: { value: pics.sky },
-    uShade: { value: pics['letters-a'] },
+    uShade: { value: shade ?? null },
+    /** Граница света на земле, метры по z. */
+    uFront: { value: 1e4 },
   }
   const all: ShaderMaterial[] = []
   return {
-    pics,
+    pics: pics as Record<string, Texture>,
     shared,
     /** card: полупрозрачная карточка, цвет уже умножен на прозрачность, глубину не пишет. */
     make(vertexShader: string, fragmentShader: string, uniforms: Record<string, IUniform> = {}, card = true) {
@@ -36,7 +39,6 @@ export function createReal(pics: Pictures) {
     },
     dispose() {
       all.forEach((m) => m.dispose())
-      Object.values(pics).forEach((t) => t.dispose())
     },
   }
 }

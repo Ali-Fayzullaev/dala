@@ -17,11 +17,20 @@ export const metadata: Metadata = {
   openGraph: { title, description, type: 'website', locale: 'ru_RU', siteName: copy.name },
   twitter: { card: 'summary_large_image' },
 }
-export const viewport: Viewport = { themeColor: '#2b3a5c', colorScheme: 'dark' }
+export const viewport: Viewport = { themeColor: '#06070a', colorScheme: 'dark' }
+
+/**
+ * До первой отрисовки: если живая сцена возможна, показываем экран загрузки, а не запасную страницу.
+ * Через 20 секунд сдаёмся, даже если не пришёл сам код сайта.
+ */
+const LIVE = `(function(){var h=document.documentElement;try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||!('DecompressionStream' in window))return;var g=document.createElement('canvas').getContext('webgl2');if(!g)return;var x=g.getExtension('WEBGL_lose_context');x&&x.loseContext();h.dataset.live='';window.__late=setTimeout(function(){h.removeAttribute('data-live');h.dataset.late='';dispatchEvent(new Event('dala:late'))},20000)}catch(e){}})()`
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ru" className={forum.variable}>
+    <html lang="ru" className={forum.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LIVE }} />
+      </head>
       <body>{children}</body>
     </html>
   )

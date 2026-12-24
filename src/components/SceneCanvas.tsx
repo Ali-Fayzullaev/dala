@@ -3,92 +3,103 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import type { PerspectiveCamera } from 'three'
-import { createFilm, type Film } from '@/real/film'
+import { createDirector, type Director } from '@/real/director'
+import { load, mark } from '@/real/load'
 import { createPacer } from '@/scene/pacer'
-import { createStage, type Stage } from '@/scene/stage'
-import { createWorld, type World } from '@/scene/world'
+import type { Stage } from '@/scene/stage'
+import type { World } from '@/scene/world'
 
-type Props = { onReady: () => void; onFail: () => void }
+type Props = { onOpen: () => void; onFail: () => void }
 /** Плотность пикселей для каждого уровня качества. */
 const DPR = [1.5, 1.1, 0.8] as const
+mark('code', 1)
 
-function Scene({ onReady, onFail }: Props) {
+function Scene({ onOpen, onFail }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const size = useThree((s) => s.size)
   const dpr = useThree((s) => s.viewport.dpr)
   const setDpr = useThree((s) => s.setDpr)
-  const live = useRef<{ world: World; stage: Stage; film: Film; pace: (dt: number) => void; ready: boolean } | null>(null)
+  const live = useRef<{ film: Director; old?: { world: World; stage: Stage }; pace: (dt: number) => void; on: boolean; told: boolean } | null>(null)
 
   useEffect(() => {
     let alive = true
     const start = async () => {
       const phone = matchMedia('(pointer: coarse)').matches
-      const [world, film] = await Promise.all([createWorld(phone ? 0.75 : 1, phone ? 5 : 12), createFilm(gl, camera, phone)])
-      if (!alive) {
-        film.dispose()
-        return world.dispose()
-      }
-      const stage = createStage(gl, scene, camera, world)
+      const film = await createDirector(gl, camera, phone)
+      if (!alive) return film.dispose()
       const setLevel = (n: number) => {
-        stage.setLevel(n)
         film.setLevel(n)
+        live.current?.old?.stage.setLevel(n)
         setDpr(Math.min(devicePixelRatio, DPR[n]!))
         // уровень виден проверочным скриптам
         gl.domElement.dataset.level = String(n)
       }
-      const it = { world, stage, film, pace: createPacer(setLevel), ready: false }
+      const it = { film, pace: createPacer(setLevel), on: false, told: false } as NonNullable<typeof live.current>
       live.current = it
-      scene.add(world.root)
-      world.update(camera, 20, 0.016)
-      await stage.prepare(() => alive)
-      if (!alive) return
       await film.prepare(() => alive)
       if (!alive) return
-      if (process.env.NODE_ENV === 'development') Object.assign(window, { dala: { world, film, camera, setLevel } })
-      it.ready = true
-      onReady()
+      Object.assign(window, { dala: { film, camera, setLevel } })
+      load.open = () => {
+        film.open()
+        it.on = true
+      }
+      mark('scene', 1)
+      // остальной день подгружается, пока человек смотрит рассвет
+      const [{ createWorld }, { createStage }] = await Promise.all([import('@/scene/world'), import('@/scene/stage')])
+      const world = await createWorld(phone ? 0.75 : 1, phone ? 5 : 12)
+      if (!alive) return world.dispose()
+      const stage = createStage(gl, scene, camera, world)
+      scene.add(world.root)
+      await stage.prepare(() => alive)
+      it.old = { world, stage }
     }
-    // не загрузилась модель или пропал контекст: показываем готовые кадры
+    // не загрузилась сцена или пропал контекст: показываем готовые кадры
     start().catch((e: unknown) => {
       console.error(e)
       if (alive) onFail()
     })
     const lost = () => alive && onFail()
+    const hurry = () => live.current?.film.skip()
     gl.domElement.addEventListener('webglcontextlost', lost)
+    const calls = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+    calls.forEach((c) => addEventListener(c, hurry, { passive: true }))
     return () => {
       alive = false
+      load.open = () => {}
       gl.domElement.removeEventListener('webglcontextlost', lost)
-      if (live.current) {
-        scene.remove(live.current.world.root)
-        live.current.stage.dispose()
-        live.current.film.dispose()
+      calls.forEach((c) => removeEventListener(c, hurry))
+      live.current?.film.dispose()
+      if (live.current?.old) {
+        scene.remove(live.current.old.world.root)
+        live.current.old.stage.dispose()
       }
       live.current = null
     }
-  }, [gl, scene, camera, setDpr, onReady, onFail])
+  }, [gl, scene, camera, setDpr, onFail])
 
   useEffect(() => {
-    live.current?.stage.resize(size.width, size.height)
     live.current?.film.resize(size.width, size.height)
+    live.current?.old?.stage.resize(size.width, size.height)
   }, [size, dpr])
 
   // приоритет 1: R3F отдаёт отрисовку нам
   useFrame((state, delta) => {
     const it = live.current
-    if (!it?.ready) return
-    it.pace(delta)
+    if (!it?.on) return
+    if (!it.told && !it.film.flying()) {
+      it.told = true
+      onOpen()
+    }
+    if (it.told) it.pace(delta)
     const time = state.clock.elapsedTime + 20
-    const dawn = it.film.share()
+    const mine = it.film.render(time, delta)
     const page = gl.domElement.closest<HTMLElement>('.stage')
-    if (page) page.dataset.film = String(dawn > 0.5)
-    if (dawn === 1) return it.film.render(time, delta)
-    if (dawn > 0) it.film.hold(time, delta)
-    else it.film.drop()
-    it.world.update(camera, time, Math.min(delta, 0.05))
-    it.stage.render(delta)
-    if (dawn > 0) it.film.dissolve(dawn)
+    if (page) page.dataset.film = String(mine)
+    if (mine || !it.old) return
+    it.old.world.update(camera, time, Math.min(delta, 0.05))
+    it.old.stage.render(delta)
   }, 1)
 
   return null

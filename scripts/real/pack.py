@@ -44,6 +44,15 @@ if 'grass' in what:
     pair(np.clip(A, 0, None), np.clip(S, 0, None), 'grass', 74, 70)
 if 'letters' in what: pair(load(f'{SRC}/letters_a.exr'), load(f'{SRC}/letters_s.exr'), 'letters', 92, 90, 2.)
 if 'yurts' in what: pair(*[np.hstack([resize(load(f'{SRC}/yurt{k}_{t}.exr'), 768, 413) for k in (1, 2)]) for t in 'as'], 'yurts', 92, 90)
+def atlas(names, src, cols, W, H, out, qa, qs, gain):
+    rows = -(-len(names) // cols); A, S = np.zeros((H * rows, W * cols, 4), np.float32), np.zeros((H * rows, W * cols, 4), np.float32)
+    for k, f in enumerate(names):
+        for T, t in ((A, 'a'), (S, 's')): T[k // cols * H:(k // cols + 1) * H, k % cols * W:(k % cols + 1) * W] = resize(load(f'{SRC}/{src}/{f}_{t}.exr'), W, H)
+    pair(np.clip(A, 0, None), np.clip(S, 0, None), out, qa, qs, gain); print(out, cols, 'на', rows)
+if 'steeds' in what:
+    atlas([f'w0_{i:02d}' for i in range(24)] + [f'w1_{i:02d}' for i in range(24)] + [f'g{i}' for i in range(6)], 'steed', 8, 256, 205, 'horses', 62, 74, 3.)
+    atlas([f'n_{i:02d}' for i in range(24)], 'steed', 5, 512, 410, 'steed', 66, 72, 3.)
+if 'gallop' in what: atlas([f'c_{i:02d}' for i in range(20)], 'steed', 5, 448, 358, 'gallop', 64, 72, 3.)
 if 'horses' in what:
     n = [f'w0_{i:02d}' for i in range(32)] + [f'w1_{i:02d}' for i in range(32)] + ['g0', 'g1']; W, H = 256, 210; A, S = np.zeros((H * 9, W * 8, 4), np.float32), np.zeros((H * 9, W * 8, 4), np.float32)
     for k, f in enumerate(n):

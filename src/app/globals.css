@@ -1,5 +1,5 @@
 :root {
-  --dawn: #2b3a5c;
+  --dawn: #14161b;
   --paper: #fff3e0;
   --edge: clamp(1.25rem, 4.4vw, 4.5rem);
 }
@@ -30,7 +30,6 @@ body {
   overflow: hidden;
 }
 
-.poster img,
 .frame img {
   position: absolute;
   inset: 0;
@@ -42,12 +41,82 @@ body {
 .scene {
   position: absolute;
   inset: 0;
-  opacity: 0;
-  transition: opacity 1.4s ease;
 }
 
-.stage[data-ready='true'] .scene {
-  opacity: 1;
+/* экран загрузки: виден, только если живая сцена возможна */
+.loader {
+  position: fixed;
+  z-index: 9;
+  inset: 0;
+  display: none;
+  background: #06070a;
+}
+
+html[data-live] {
+  overflow: hidden;
+  background: #06070a;
+}
+
+html[data-live] .loader {
+  display: block;
+}
+
+/* радиус обода 0.27 высоты кадра: такой же рисует шейдер вылета */
+.loader svg {
+  --side: min(91.8vh, 102vw);
+  --side: min(91.8svh, 102vw);
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: var(--side);
+  height: var(--side);
+}
+
+.loader path {
+  fill: none;
+  stroke: #f6e3c4;
+  stroke-width: 0.9;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  visibility: hidden;
+}
+
+.loader output {
+  position: absolute;
+  left: 50%;
+  /* сразу под концами уыков */
+  top: calc(50% + min(43.8svh, 48.6vw) + 0.35rem);
+  translate: -50% 0;
+  color: #f6e3c4;
+  font-size: 1rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* пока летим сквозь шанырак, поверх кадра ничего нет */
+.stage[data-ready='false'] > :not(.scene),
+.stage[data-ready='false']::before,
+.stage[data-ready='false']::after {
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+
+.stage[data-ready='true'] > :not(.scene),
+.stage[data-ready='true']::before,
+.stage[data-ready='true']::after {
+  animation: arrive 1.1s ease;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .still {
+    animation: arrive 1.2s ease;
+  }
 }
 
 /* подложки под текстом: на рассвете нейтральные, как виньетка объектива, дальше прежние */
@@ -129,7 +198,7 @@ nav a:hover {
   margin-right: auto;
 }
 
-.stage > :not(.scene, .poster),
+.stage > :not(.scene),
 .frame > :not(picture) {
   position: absolute;
   z-index: 1;
