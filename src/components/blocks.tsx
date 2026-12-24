@@ -71,7 +71,8 @@ export const Stay = ({ go = anchor, onPick }: { go?: Go; onPick?: (i: number) =>
 export const Foot = ({ children }: { children?: React.ReactNode }) => (
   <footer>
     <p>
-      {copy.concept} <Link href="/credits">{copy.credits}</Link>
+      {copy.concept} <span className="by">{copy.by} </span>
+      <Link href="/credits">{copy.credits}</Link>
     </p>
     {children}
   </footer>

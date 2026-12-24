@@ -30,6 +30,8 @@ function Scene({ onReady, onFail }: Props) {
       const setLevel = (n: number) => {
         stage.setLevel(n)
         setDpr(Math.min(devicePixelRatio, DPR[n]!))
+        // уровень виден проверочным скриптам
+        gl.domElement.dataset.level = String(n)
       }
       const it = { world, stage, pace: createPacer(setLevel), ready: false }
       live.current = it

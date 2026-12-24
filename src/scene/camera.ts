@@ -28,6 +28,15 @@ const DAY = [
   [0.605, 3, 1.5, -407, 8, 1, 44],
   [CROSS, 3, 0.14, -424, 8, -29, 46],
 ]
+/** Узкий экран: камера не подходит к поляне вплотную и ведёт взгляд за юртой, пока та не готова. */
+const DAY_TALL = [
+  [0.2785, 7, 1.5, -165, 3, 3, 46],
+  [0.33, 4, 1.55, -175, 10, 3, 44],
+  [0.38, 0, 1.6, -180, 24, 3.2, 44],
+  [0.42, -1.6, 1.6, -182, 31, 3.4, 45],
+  [0.446, -5, 1.9, -214, 10, 2, 47],
+  ...DAY.slice(5),
+]
 /** Та сторона воды. Мир перевёрнут и зеркален, поэтому крен начинается с 180. */
 const NIGHT = [
   [CROSS, 3, 0.14, -424, 8, 29, 46, 180],
@@ -44,7 +53,7 @@ const NIGHT = [
   [0.934, 27.3, 1.06, -479.65, 35.5, 11, 65, 0],
   [1, 27.34, 1.04, -479.72, 35.5, 12.5, 66, 0],
 ]
-const PARTS = [MORNING, DAY, NIGHT].map((path) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => path.map((k) => k[i] ?? 0)))
+const [DAWN, NOON, NOON_TALL, DARK] = [MORNING, DAY, DAY_TALL, NIGHT].map((path) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => path.map((k) => k[i] ?? 0)))
 const [X, H, Z, YAW, PITCH, FOV, ROLL] = [1, 2, 3, 4, 5, 6, 7] as const
 const floorAt = (x: number, z: number) => Math.max(groundAt(x, z), WATER)
 
@@ -67,7 +76,8 @@ export const look = { x: 0, z: 0, dx: 0, dz: -1 }
 
 export function applyCamera(cam: PerspectiveCamera, p: number, time: number, sway: { x: number; y: number }) {
   const mirrored = p >= CROSS
-  const part = PARTS[p < CUT ? 0 : mirrored ? 2 : 1]!
+  const tall = cam.aspect < 1
+  const part = (p < CUT ? DAWN : mirrored ? DARK : tall ? NOON_TALL : NOON)!
   const at = (k: number) => curve(part[0]!, part[k]!, p)
   const x = at(X)
   const z = at(Z)
@@ -82,15 +92,18 @@ export function applyCamera(cam: PerspectiveCamera, p: number, time: number, swa
   const rest = Math.min(1, Math.abs(p - CROSS) / 0.03)
   const yaw = at(YAW) + sway.x * side * 1.1 + Math.sin(time * 0.23) * 0.18
   let tilt = at(PITCH)
-  if (cam.aspect < 1) {
+  // в низкую дверь юрты входят с поклоном: притолока уходит вверх из высокого кадра
+  const bow = tall ? step(0.897, 0.912, p) * (1 - step(0.92, 0.938, p)) : 0
+  if (tall) {
     // высокий кадр шире по вертикали: у воды смотрим круче, а над ценами поднимаем озеро выше текста
     tilt *= 1 + 0.3 * clamp01((Math.abs(tilt) - 10) / 19)
     tilt -= 8 * step(0.51, 0.545, p) * (1 - step(0.6, 0.63, p)) + 21 * step(0.915, 0.94, p)
+    tilt -= 23 * bow
   }
   const pitch = tilt + sway.y * 0.6 + Math.sin(time * 0.31 + 1) * 0.12
   cam.position.set(x + sway.x * side * 0.25, y + Math.sin(time * 0.4) * 0.03 * rest, z)
   cam.rotation.set(MathUtils.degToRad(pitch), MathUtils.degToRad(-yaw), roll, 'YXZ')
-  const fov = at(FOV) * (cam.aspect < 1 ? 1.42 : 1)
+  const fov = at(FOV) * (tall ? 1.42 - 0.22 * bow : 1)
   if (Math.abs(cam.fov - fov) > 0.001) {
     cam.fov = fov
     cam.updateProjectionMatrix()

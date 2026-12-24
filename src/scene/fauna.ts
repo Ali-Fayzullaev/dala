@@ -1,7 +1,7 @@
 import { Group, Vector3, type PerspectiveCamera } from 'three'
 import { createAnimal, loadVat, type Animal } from './animals'
 import type { MaterialKit } from './kit'
-import { COWS, MOUND, RIDGE, SHOAL, SLEEPER, WATER } from './layout'
+import { COWS, GRAZERS, MOUND, RIDGE, SHOAL, SLEEPER, WATER } from './layout'
 import { clamp01, curve, lerp, step } from './progress'
 import { createSplash } from './splash'
 import { groundAt } from './terrain'
@@ -185,6 +185,25 @@ function grazeCows(cow: Animal, time: number) {
   })
 }
 
+/** Предвечерний гребень: кони пасутся, время от времени один поднимает голову и смотрит на озеро. */
+function grazeHorses(horse: Animal, time: number) {
+  const { eat, idle } = horse.clips
+  GRAZERS.forEach((h, i) => {
+    const t = (time * 0.05 + i * 0.37) % 1
+    const up_ = step(0.55, 0.61, t) * (1 - step(0.84, 0.9, t))
+    const yaw = h.yaw + 0.12 * Math.sin(time * 0.13 + i * 2)
+    horse.push({ x: h.x, z: h.z, y: groundAt(h.x, h.z) - 0.03, yaw, scale: h.s, a: eat!, pa: time / eat!.sec + i * 0.29, b: idle!, pb: time / idle!.sec + i * 0.2, mix: up_ })
+  })
+}
+
+/** Беркут высоко над гребнем: широкие круги, крылья почти неподвижны. */
+function soar(eagle: Animal, time: number) {
+  const a = time * 0.16
+  const fly = eagle.clips.fly!
+  const flap = step(0.72, 0.8, (time * 0.09) % 1) * (1 - step(0.92, 1, (time * 0.09) % 1))
+  eagle.push({ x: 10 + Math.sin(a) * 20, y: 27 + Math.sin(time * 0.21) * 2, z: -318 + Math.cos(a) * 16, yaw: a + Math.PI / 2, roll: 0.42, scale: 2, a: fly, pa: 0.75, b: fly, pb: time * 0.9, mix: flap })
+}
+
 /** Ночь: лошадь спит стоя у двери, изредка поднимает голову. */
 function sleep(horse: Animal, time: number) {
   const { rest, idle } = horse.clips
@@ -221,6 +240,10 @@ export async function createFauna(kit: MaterialKit, horses: number) {
       else reset()
       if (p > 0.135 && p < 0.262) runHare(all.hare, p, time)
       if (p > 0.225 && p < 0.29) flyEagle(all.eagle, cam, p, time)
+      if (p > 0.4 && p < 0.52) {
+        grazeHorses(all.horse, time)
+        soar(all.eagle, time)
+      }
       if (p > 0.67 && p < 0.93) sleep(all.horse, time)
       if (p > 0.2 && p < 0.5) grazeCows(all.cow, time)
       list.forEach((a) => a.end())

@@ -143,6 +143,12 @@ void main(){
       alb = mix(alb, mix(vec3(.34,.115,.045), vec3(.60,.40,.16), smoothstep(.4,.6,o)), frame_*.9);
       alb *= mix(.35, 1., smoothstep(.0,.03, abs(v-.5)));
     }
+    if(vK.w > .55 && vK.w < .65){
+      /* косяки и притолока: резьба между двумя кантами */
+      float e = min(th, 1.-th), o = texture2D(uOrn, vec2(v, th)).r;
+      alb = mix(alb, mix(vec3(.30,.085,.036), vec3(.56,.35,.13), smoothstep(.4,.6,o)), smoothstep(.10,.15,e)*.9);
+      alb *= mix(1., .45, smoothstep(.10,.12,e)*(1.-smoothstep(.13,.16,e)));
+    }
     thin = .22;
   } else { alb = vec3(.26,.115,.05); thin = .35; }
   if(inside) n = -n;
@@ -172,7 +178,9 @@ function shellGeometry() {
   const z = R * Math.cos(DOOR) + 0.1
   for (const d of [0, 1]) s.grid(1, 1, (u, v) => [(u + d - 1) * w * 0.86, 0.06 + v * (h - 0.12), z - 0.05, 2, v, d ? 0.501 + u * 0.499 : u * 0.499, 0])
   const bar = (x0: number, x1: number, y0: number, y1: number) => {
-    s.grid(1, 1, (u, v) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, z + 0.06, 2, 0, 0, 0.6])
+    // лицо бруса резное: поперёк 0..1, вдоль в ширинах бруса
+    const [w, l] = [x1 - x0, y1 - y0]
+    s.grid(1, 1, (u, v) => [x0 + w * u, y0 + l * v, z + 0.06, 2, w > l ? v : u, w > l ? (u * w) / l : (v * l) / w, 0.6])
     for (const x of [x0, x1]) s.grid(1, 1, (u, v) => [x, y0 + (y1 - y0) * v, z + 0.06 - u * 0.22, 2, 0, 0, x < (x0 + x1) / 2 ? -1 : 1])
   }
   bar(-w - 0.09, -w + 0.05, -0.05, h + 0.12)

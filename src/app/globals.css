@@ -426,9 +426,12 @@ form button:hover {
 }
 
 @media (max-width: 640px) {
+  .by {
+    display: none;
+  }
   .hearth {
     inset: auto 0 0;
-    padding: 0 var(--edge) 4.4rem;
+    padding: 0 var(--edge) 4.9rem;
   }
   .hearth h2 {
     margin-bottom: 0.9rem;
@@ -462,10 +465,20 @@ form button:hover {
   .hint {
     right: auto;
     left: var(--edge);
-    bottom: calc(var(--edge) + 3rem);
+    bottom: calc(var(--edge) + 4rem);
   }
   .dawn {
-    bottom: calc(var(--edge) + 5.4rem);
+    bottom: calc(var(--edge) + 6.8rem);
+  }
+}
+
+@media (max-width: 350px) {
+  nav {
+    gap: 0.8rem;
+    font-size: 0.9375rem;
+  }
+  .hearth h2 {
+    font-size: 2rem;
   }
 }
 

@@ -46,6 +46,9 @@ export default function Credits() {
       {notes.map((n) => (
         <p key={n}>{rich(n)}</p>
       ))}
+      <p>
+        {copy.concept} {copy.by}
+      </p>
     </main>
   )
 }
