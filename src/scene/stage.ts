@@ -1,6 +1,7 @@
 import { BloomEffect, EffectComposer, EffectPass, RenderPass } from 'postprocessing'
-import { BufferGeometry, Float32BufferAttribute, HalfFloatType, Material, Mesh, Scene, Vector3, WebGLRenderTarget, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three'
-import { GradeEffect, RaysEffect } from './effects'
+import { BufferGeometry, Float32BufferAttribute, HalfFloatType, Material, Mesh, Scene, Vector2, Vector3, WebGLRenderTarget, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three'
+import { GradeEffect, RaysEffect, RippleEffect } from './effects'
+import { CROSS, day, step } from './progress'
 import type { World } from './world'
 
 export type Stage = ReturnType<typeof createStage>
@@ -8,11 +9,14 @@ export type Stage = ReturnType<typeof createStage>
 /** Рендер кадра и подготовка шейдеров. Живёт вне React, чтобы управлять порядком проходов. */
 export function createStage(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, world: World) {
   const rays = new RaysEffect()
+  const ripple = new RippleEffect()
   const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.86, luminanceSmoothing: 0.35, intensity: 0.55, radius: 0.78 })
   const composer = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: 4 })
   composer.addPass(new RenderPass(scene, camera))
-  composer.addPass(new EffectPass(camera, rays, bloom, new GradeEffect()))
+  composer.addPass(new EffectPass(camera, ripple, rays, bloom, new GradeEffect()))
   const sun = new Vector3()
+  const size = gl.getDrawingBufferSize(new Vector2())
+  world.resize(size.x, size.y)
 
   /** Лучи знают, где солнце на экране, и гаснут, когда оно уходит из кадра. */
   const aimRays = () => {
@@ -80,10 +84,15 @@ export function createStage(gl: WebGLRenderer, scene: Scene, camera: Perspective
     prepare,
     render(dt: number) {
       aimRays()
+      const d = day.p - CROSS
+      ripple.power = d < 0 ? step(-0.014, 0, d) : 1 - step(0, 0.02, d)
+      ripple.phase = d * 22 + world.shared.uTime.value * 0.05
+      world.reflect(gl, scene, camera)
       composer.render(dt)
     },
     resize(w: number, h: number) {
       composer.setSize(w, h, false)
+      world.resize(w * gl.getPixelRatio(), h * gl.getPixelRatio())
     },
     dispose() {
       composer.dispose()

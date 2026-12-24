@@ -1,6 +1,6 @@
-import { Group, Vector3, type PerspectiveCamera } from 'three'
+import { Group, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import { applyCamera, look } from './camera'
-import { applyDaylight, createShared } from './daylight'
+import { applyDaylight, clocks, createShared } from './daylight'
 import { createFauna } from './fauna'
 import { createGrass } from './grass'
 import { createKit } from './kit'
@@ -10,8 +10,9 @@ import { createLetters } from './letters'
 import { createMist } from './mist'
 import { createMountains, veil } from './mountains'
 import { pace } from './pace'
-import { clamp01, day, pointer } from './progress'
+import { clamp01, CROSS, day, pointer, step } from './progress'
 import { createSky } from './sky'
+import { createWater } from './water'
 import { createYurts } from './yurt'
 import { bakeGround, groundAt } from './terrain'
 
@@ -32,8 +33,9 @@ export async function createWorld(density: number, horses: number) {
   await pace()
   const yurts = createYurts(kit)
   const fauna = await createFauna(kit, horses)
+  const water = createWater(kit)
   const root = new Group()
-  root.add(mountains.root, letters.root, mist.root, land.root, grass.root, yurts.root, fauna.root, sky)
+  root.add(mountains.root, letters.root, mist.root, land.root, grass.root, yurts.root, fauna.root, water.mesh, sky)
   // всё уже в мировых координатах, пересчитывать матрицы каждый кадр незачем
   root.updateMatrixWorld(true)
 
@@ -85,13 +87,27 @@ export async function createWorld(density: number, horses: number) {
   return {
     root,
     shared,
+    resize: (w: number, h: number) => water.resize(w * 0.5, h * 0.5),
+    /** Снимок зеркального мира. Делается до основного кадра и только пока озеро видно. */
+    reflect(gl: WebGLRenderer, scene: Scene, cam: PerspectiveCamera) {
+      if (!water.mesh.visible) return
+      const { above, below } = clocks(day.p)
+      grass.root.visible = false
+      applyDaylight(shared, below)
+      water.reflect(gl, scene, cam)
+      applyDaylight(shared, above)
+      grass.root.visible = true
+    },
     update(cam: PerspectiveCamera, time: number, dt: number) {
       const p = day.p
       const k = 1 - Math.exp(-dt * 2.6)
       sway.x += (pointer.x * pointer.on - sway.x) * k
       sway.y += (pointer.y * pointer.on - sway.y) * k
       shared.uTime.value = time
-      applyDaylight(shared, p)
+      applyDaylight(shared, clocks(p).above)
+      water.mesh.visible = p > 0.44
+      // к моменту перехода вода становится чистым зеркалом
+      water.calm.value = p < CROSS ? 1 - step(0.632, CROSS - 0.002, p) : 1
       applyCamera(cam, p, time, sway)
       grass.follow(look.x, look.z, look.dx, look.dz)
       placeLetters(cam, p)
@@ -100,7 +116,7 @@ export async function createWorld(density: number, horses: number) {
       touchGrass(cam, dt)
     },
     dispose() {
-      ;[land, mountains, letters, mist, grass, yurts, fauna].forEach((o) => o.dispose())
+      ;[land, mountains, letters, mist, grass, yurts, fauna, water].forEach((o) => o.dispose())
       sky.geometry.dispose()
       ground.dispose()
       kit.dispose()

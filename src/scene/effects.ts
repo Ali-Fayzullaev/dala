@@ -49,6 +49,33 @@ export class RaysEffect extends Effect {
   }
 }
 
+/** Круги по воде в миг, когда камера проходит поверхность. */
+export class RippleEffect extends Effect {
+  constructor() {
+    super(
+      'Ripple',
+      /* glsl */ `
+      uniform float power, phase;
+      void mainUv(inout vec2 uv){
+        if(power < .001) return;
+        vec2 d = (uv - vec2(.5, .46))*vec2(aspect, 1.);
+        float r = length(d) + .001;
+        float w = sin(r*26. - phase*34.)*.6 + sin(r*47. - phase*52. + 1.3)*.3;
+        float lens = 1. - smoothstep(.0, 1.25, r);
+        uv += d/r*w*power*.030*(.35 + lens)*smoothstep(0., .12, r)/vec2(aspect, 1.);
+      }
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){ outputColor = inputColor; }`,
+      { uniforms: new Map<string, Uniform>([['power', new Uniform(0)], ['phase', new Uniform(0)]]) },
+    )
+  }
+  set power(v: number) {
+    this.uniforms.get('power')!.value = v
+  }
+  set phase(v: number) {
+    this.uniforms.get('phase')!.value = v
+  }
+}
+
 /** Последний слой: мягкое плечо в светах, фактура бумаги или плёнки, лёгкая виньетка. */
 export class GradeEffect extends Effect {
   constructor() {
