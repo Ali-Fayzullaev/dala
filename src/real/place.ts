@@ -1,7 +1,5 @@
 import { clamp01, curve, lerp } from '@/scene/progress'
 
-/** Живой кусок: от 0 до FADE[0], дальше растворение в прежнем дне. */
-export const FADE = [0.14, 0.158] as const
 export const LETTERS = { z: -160, x0: -10, x1: 78, y0: -1.5, y1: 31.5 }
 export const YURTS = [
   { x: 20, z: -53 },

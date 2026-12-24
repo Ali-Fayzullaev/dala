@@ -42,13 +42,16 @@ const SHOAL_Z = -431
 /** Секунды бега: первый конь у правого края узкого кадра; последний вышел за левый. */
 const NEAR = 2.2
 const GONE = 11
+const GONE_WIDE = 13
 const run = (x: number, dz: number, size: number, coat: number, phase: number): Horse => ({ x, z: SHOAL_Z + dz, size, coat, gait: 'canter', phase })
 const HERD: Horse[] = [run(0, 0, 1.04, 1, 0.1), run(2.7, -1.3, 1, 0, 0.52), run(4.6, 0.7, 0.97, 2, 0.8), run(7.4, -0.5, 1.05, 0, 0.3), run(8.8, 1.2, 0.72, 2, 0.05), run(10.8, -1.7, 1, 4, 0.66), run(13, 0.3, 1.02, 3, 0.4), run(15.6, -0.9, 0.98, 1, 0.9), run(19.4, 0.5, 1.03, 0, 0.22), run(21.6, -1.1, 0.95, 2, 0.58)]
 const mix3 = (a: readonly number[], b: readonly number[], k: number) => a.map((v, i) => lerp(v, b[i]!, k)) as [number, number, number]
 
-/** Узкий экран: кадр выше, у воды смотрим круче. Одинаково по обе стороны воды. */
+/** Узкий экран: кадр шире по высоте, у воды смотрим круче. Одинаково по обе стороны воды. */
 export const tallTune = (cam: PerspectiveCamera, p: number) => (tilt: number, fov: number): [number, number] => {
-  if (cam.aspect >= 1) return [tilt, fov]
+  // цены стоят на воде под табуном: горизонт на это время уходит вверх
+  const low = step(0.505, 0.54, p) * (1 - step(0.6, 0.63, p))
+  if (cam.aspect >= 1) return [tilt - 7.5 * low, fov]
   const steep = tilt * (1 + 0.3 * clamp01((Math.abs(tilt) - 10) / 19))
   return [steep - 8 * step(0.51, 0.545, p) * (1 - step(0.6, 0.63, p)), fov * 1.42]
 }
@@ -96,12 +99,11 @@ export async function createLake(camera: PerspectiveCamera, phone: boolean): Pro
       s.uMist.value = 0.7
       // табун вступает, когда камера выходит на воду, и дальше бежит своим ходом
       const tall = camera.aspect < 1
-      const enter = tall ? 0.515 : 0.535
       if (p < 0.5) chase = 0
       // узкий кадр видит полосу в десять метров: табун уже у его края
-      else if (chase > 0 || p > enter) chase = Math.max(chase, tall ? NEAR : 0) + dt
+      else if (chase > 0 || p > 0.515) chase = Math.max(chase, tall ? NEAR : 0) + dt
       // долго читали цены, и табун ушёл: на прощание проходит ещё раз
-      if (tall && p > 0.578 && last <= 0.578 && chase > GONE) chase = NEAR + 0.7
+      if (p > 0.578 && last <= 0.578 && chase > (tall ? GONE : GONE_WIDE)) chase = tall ? NEAR + 0.7 : 1.2
       last = p
       clock.value = chase
       herd.forEach((m) => (m.visible = chase > 0 && p < 0.634))

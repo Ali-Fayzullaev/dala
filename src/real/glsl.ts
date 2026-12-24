@@ -3,13 +3,17 @@ export type Place = { ground: string; shade: string; /** Два неба сра�
 
 /** Общий GLSL кадра: небо из HDRI, облака, воздух, ветер. */
 export const real = ({ ground, shade, dusk }: Place) => /* glsl */ `
-uniform float uTime, uLift, uMist, uFront; uniform vec3 uSun, uAmb, uLight; uniform sampler2D uSky, uShade;
+uniform float uTime, uLift, uMist, uFront, uFireLit, uSpin, uStill; uniform vec3 uSun, uAmb, uLight, uFireAt; uniform sampler2D uSky, uShade;
 ${ground}
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ float s = 0., a = .5; for(int i=0;i<4;i++){ s += a*vn(p); p = mat2(.8,.6,-.6,.8)*p*2.03 + 7.1; a *= .5; } return s/.9375; }
 vec3 toLin(vec3 c){ return mix(c/12.92, pow((c+.055)/1.055, vec3(2.4)), step(.04045, c)); }
+
+/* костёр: свет гаснет с квадратом расстояния. На землю он падает косо и гаснет ещё быстрее */
+vec3 fireAt(vec3 p){ vec3 d = p - uFireAt; return vec3(1.,.52,.21)*uFireLit/(.7 + dot(d, d)); }
+vec3 fireOn(vec3 p){ vec3 d = p - uFireAt; float r = dot(d, d); return vec3(1.,.60,.30)*uFireLit*(.9/sqrt(r + .81)/(.7 + r) + .024/(1. + r*.02)); }
 
 /* небо записано логарифмом: 8 бит хватает от тени до ореола солнца */
 ${

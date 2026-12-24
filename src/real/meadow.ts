@@ -42,6 +42,8 @@ export type Plan = {
   belts: readonly (readonly [number, number, number, number, number])[]
   /** Полуширина луга на глубине z. */
   half: (z: number) => number
+  /** Середина луга по x. */
+  mid?: number
   /** Глубины между слоями: слой k рисуется под номером k·10. */
   cuts: readonly number[]
   /** Начиная с этого слоя стебли гнутся плавно. */
@@ -63,7 +65,7 @@ type Tuft = { x: number; z: number; size: number; tile: number; seed: number }
 
 /** Расстановка: ковыль растёт пятнами, между ними типчак, полынь, сухостой, проплешины с камнями. */
 async function sow(density: number, plan: Plan) {
-  const { half, yurts = [], fringe, bare: closed, trim, stipa = 0.56 } = plan
+  const { half, yurts = [], fringe, bare: closed, trim, stipa = 0.56, mid = 0 } = plan
   const rnd = random(77)
   const out: Tuft[] = []
   const pick = (a: number[]) => a[Math.floor(rnd() * a.length)]!
@@ -75,8 +77,8 @@ async function sow(density: number, plan: Plan) {
     for (let i = 0; i < n; i++) {
       if (i % 2000 === 0) await pace()
       const z = z0 + (z1 - z0) * rnd()
-      const x = (rnd() * 2 - 1) * half(z1)
-      if (Math.abs(x) > half(z)) continue
+      const x = mid + (rnd() * 2 - 1) * half(z1)
+      if (Math.abs(x - mid) > half(z)) continue
       const field = noise(x / 6.5 + 3, z / 8) * 0.65 + noise(x / 2.1, z / 2.6) * 0.35
       const cut = trim?.(x, z) ?? 1
       const bare = cut < 1 ? 0 : noise(x / 2.6 + 50, z / 3.4 + 9)
@@ -169,6 +171,8 @@ void main(){
   /* у камней острый блик на рёбрах: они матовые, в пыли */
   A *= 1. + 1.1*stone; S *= 1. - .84*stone;
   vec3 c = A*tint*uAmb*sky*.72 + S*tint*uLight*open*vVis*(uFace + .95*back)*(.7 + .6*vI.y);
+  /* свет костра: в лицо и на просвет */
+  if(uFireLit > .001){ vec3 q = normalize(uFireAt - vW); float thru = pow(max(dot(v, q), 0.), 3.); c += (A*tint*(.35 + .65*sky) + S*tint*thru*.9)*fireAt(vW)*(.25 + .75*open); }
   gl_FragColor = vec4(air(c, vW, 1.)*a.a, a.a);
 }`
 

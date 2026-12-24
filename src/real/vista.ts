@@ -37,14 +37,14 @@ vec3 vista(vec3 d, float disc, float lod){
 export const DARK = /* glsl */ `
 uniform sampler2D uMilky; uniform vec3 uDeep;
 vec3 dark(vec3 d, float lod){
-  float az = atan(d.x, -d.z), el = asin(clamp(d.y, -1., 1.));
+  float az = atan(d.x, -d.z) - uSpin, el = asin(clamp(d.y, -1., 1.)), still = mix(.2, 1., uStill);
   vec2 uv = vec2(az/2.61799 + .5, (1.43117 - el)/1.46608);
   vec3 m = textureLod(uMilky, clamp(uv, .002, .998), lod).rgb; m = m*m*mix(vec3(.72,.86,1.12), vec3(1.), smoothstep(.2, .7, m.r));
   /* у горизонта воздух светлее и гасит слабое */
   float low = exp(-max(el, 0.)*5.5);
-  vec3 c = m*m.g*1.7*(1. - .72*low) + m*.15 + uDeep*(.55 + 1.7*low);
-  vec4 r = ridges(d, uDeep*.42, vec3(0.), lod);
-  return mix(c, r.rgb + uDeep*.55*exp(-max(el, 0.)*26.), r.a);
+  vec3 c = (m*m.g*1.7*(1. - .72*low) + m*.15)*uStill + uDeep*(.55 + 1.7*low)*still;
+  vec4 r = ridges(d, uDeep*.42*still, vec3(0.), lod);
+  return mix(c, r.rgb + uDeep*.55*still*exp(-max(el, 0.)*26.), r.a);
 }
 `
 
@@ -95,9 +95,10 @@ export async function createStars(kit: Real, data: ArrayBuffer, look: Outlook, f
   const m = kit.make(
     /* glsl */ `attribute vec4 aAt, aTint; uniform float uShow, uPx; varying vec2 vU; varying vec3 vC; ${VISTA}
     void main(){
-      vec4 c = projectionMatrix*vec4(mat3(viewMatrix)*aAt.xyz, 1.); float mag = aAt.w, el = abs(aAt.y);
+      float sc = cos(uSpin), ss = sin(uSpin); vec3 at = vec3(aAt.x*sc - aAt.z*ss, aAt.y, aAt.x*ss + aAt.z*sc);
+      vec4 c = projectionMatrix*vec4(mat3(viewMatrix)*at, 1.); float mag = aAt.w, el = abs(aAt.y);
       float tw = 1. - (.12 + .38*exp(-el*5.))*(.5 + .5*sin(uTime*(2.2 + aTint.a*5.) + aTint.a*90.));
-      vec3 d = vec3(aAt.x, el, aAt.z); float hid = ridges(d, vec3(0.), vec3(0.), 0.).a;
+      vec3 d = vec3(at.x, el, at.z); float hid = ridges(d, vec3(0.), vec3(0.), 0.).a;
       float size = 1.15 + 1.5*mag*mag;
       vU = position.xy*2.4; vC = mix(vec3(dot(aTint.rgb, vec3(.33))), aTint.rgb, 1.35)*(.16 + 3.4*pow(mag, 2.4))*tw*(1. - exp(-el*9.))*(1. - hid)*uShow;
       c.xy += position.xy*2.4*size/vec2(uPx*projectionMatrix[1][1]/abs(projectionMatrix[0][0]), uPx)*2.*c.w; c.z = c.w*.99999; if(c.w < 0.) c = vec4(2., 2., 2., 1.); gl_Position = c;

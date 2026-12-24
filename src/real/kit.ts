@@ -18,6 +18,12 @@ export function createReal(pics: Pictures, place: Place, shade = pics['letters-a
     uShade: { value: shade ?? null },
     /** Граница света на земле, метры по z. */
     uFront: { value: 1e4 },
+    /** Костёр: место и сила. Светит на всё вокруг. */
+    uFireAt: { value: new Vector3() },
+    uFireLit: { value: 0 },
+    /** Ночное небо: поворот в радианах и яркость. */
+    uSpin: { value: 0 },
+    uStill: { value: 1 },
   }
   const all: ShaderMaterial[] = []
   return {

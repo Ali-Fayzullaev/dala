@@ -68,7 +68,9 @@ void main(){
   float a = near_*tw*(.10 + .62*pow(r.z, 2.2))*(.5 + .8*aP.w)*(1. + 5.*big);
   a *= smoothstep(0., .10, uPose.z*1.3 - r.x*.3)*(.35 + .65*e)*(1. - smoothstep(.86, 1., b));
   /* тело на лету мельче: гасим сгибы и общий свет, чтобы читались полосы и лапы */
-  a *= 1. - uPose.y*(1.-b)*(.30 + .45*crease);
+  a *= 1. - uPose.y*(1.-b)*(.06 + .40*crease);
+  /* голова ярче: по ней узнают зверя */
+  a *= 1. + .9*smoothstep(.80, .90, q.z)*(1.-b);
   float hot = clamp(uPose.y*.16 + smoothstep(0., .3, b), 0., 1.);
   vC = mix(mix(vec3(.62,.80,1.35), vec3(1.25,1.02,.74), step(.74, r2.z)), vec3(2.9, 1.05, .26), hot)*a;
   float px = length(p - cameraPosition)*2./(projectionMatrix[1][1]*uTo.w);
@@ -78,7 +80,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * vec4(p + (right*position.x + up*position.y)*size, 1.);
 }`
 const STAR_FRAG = /* glsl */ `varying vec2 vU; varying vec3 vC;
-void main(){ float l = dot(vU, vU); gl_FragColor = vec4(vC*max(exp(-l*4.5) - .011, 0.)*.6, 0.); }`
+void main(){ float l = dot(vU, vU); gl_FragColor = vec4(vC*max(exp(-l*4.5) - .011, 0.)*1.15, 0.); }`
 
 /** Узлы созвездия: x поперёк, y вверх, z от хвоста к носу. */
 const NODES: Record<string, [number, number, number]> = {
@@ -105,7 +107,7 @@ void main(){
   /* линия не доходит до звёзд, как на звёздной карте */
   float gap = smoothstep(.04, .12, min(vT, 1.-vT));
   float a = gap*(1.-vS*vS)*smoothstep(.72, 1., uPose.z)*(1.-smoothstep(0., .12, uPose.w));
-  gl_FragColor = vec4(vec3(.42,.60,1.05)*a*.17, 0.);
+  gl_FragColor = vec4(vec3(.42,.60,1.05)*a*.36, 0.);
 }`
 
 const quad = () => new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)
@@ -153,7 +155,7 @@ export async function createTiger(kit: Real) {
   root.add(new Mesh(g, kit.make(STAR_VERT, STAR_FRAG, uniforms)), new Mesh(l, kit.make(LINE_VERT, LINE_FRAG, uniforms)))
   root.children.forEach((o, i) => {
     o.frustumCulled = false
-    o.renderOrder = 420 + i
+    o.renderOrder = 540 + i
     o.layers.enable(1)
   })
   root.visible = false

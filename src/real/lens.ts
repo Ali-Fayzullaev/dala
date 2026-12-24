@@ -26,7 +26,7 @@ export class FilmEffect extends Effect {
         float shade = aspect < 1. ? .12 + .80*(1. - smoothstep(.42, .60, uv.y)) : 1. - smoothstep(.16, .52, uv.x);
         c *= 1. - .80*panel*shade;
         /* цены стоят на воде, вода под ними темнее */
-        c *= 1. - foot*(aspect < 1. ? .66*(1. - smoothstep(.50, .64, uv.y)) : .66*(1. - smoothstep(.20, .50, uv.x))*(1. - smoothstep(.62, .88, uv.y)));
+        c *= 1. - foot*(aspect < 1. ? .66*(1. - smoothstep(.50, .64, uv.y)) : .70*(1. - smoothstep(.20, .46, uv.y)));
         /* солнце бьёт в объектив: свет растекается от него по кадру */
         if(flood.z > 0.){ float r = length((uv - flood.xy)*vec2(aspect, 1.)); c = c*(1. + flood.z*.35) + vec3(1.,.70,.36)*flood.z*(exp(-r*flood.w) + .12*flood.z*.1); }
         c = AgXToneMapping(c);

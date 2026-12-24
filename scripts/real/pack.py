@@ -107,3 +107,12 @@ if 'room' in what:
 if 'home' in what:
     a, f, g = [load(f'{SRC}/home_out_{k}.exr') for k in 'afg']; print('снаружи огонь', np.percentile(f[..., :3], [50, 99, 99.9]), 'небо', np.percentile(a[..., :3], [50, 99])); f[..., :3] = (np.minimum(f[..., :3], 12) + np.minimum(g[..., :3], 12)) / 2; A, F, al = split(a, np.dstack([f[..., :3] / 3, f[..., 3]]))
     save(Image.fromarray(np.dstack([q8(srgb(A)), q8(al)]), 'RGBA'), 'home-a', 80, 90); save(Image.fromarray(q8(srgb(np.clip(F, 0, 1)))), 'home-f', 84)
+if 'door' in what:
+    a, f, g = [load(f'{SRC}/home_near_{k}.exr') for k in 'afg']; f[..., :3] = (np.minimum(f[..., :3], 12) + np.minimum(g[..., :3], 12)) / 2; A, F, al = split(a, np.dstack([f[..., :3] / 3, f[..., 3]]))
+    save(Image.fromarray(np.dstack([q8(srgb(A)), q8(al)]), 'RGBA'), 'door-a', 78, 88); save(Image.fromarray(q8(srgb(np.clip(F, 0, 1)))), 'door-f', 82)
+if 'sill' in what:
+    # предметы хранят цвет, земля хранит падающий свет: её цвет добавит сайт
+    f, a, m = [load(f'{SRC}/home_sill_{k}.exr') for k in 'fam']; k = np.clip(m[..., 3:], 0, 1); g0 = np.array([.05, .045, .03]); lum = (f[..., :3] / g0).mean(-1, keepdims=True); F = f[..., :3] / 3 * k + np.repeat(lum, 3, -1) / 1.5 * (1 - k); print('свет за порогом', np.percentile(lum[k[..., 0] < .1], [50, 90, 99]), 'ковёр', np.percentile(f[..., :3][k[..., 0] > .9], [50, 99]))
+    save(Image.fromarray(np.dstack([q8(srgb(np.clip(F, 0, 1))), q8(k[..., 0])]), 'RGBA'), 'sill-f', 80, 90); save(Image.fromarray(q8(srgb(np.clip(resize(a[..., :3], a.shape[1] // 2, a.shape[0] // 2), 0, 1)))), 'sill-a', 76)
+if 'felt' in what: L = load(f'{SRC}/home_felt_a.exr'); A, _, al = split(L, L); save(Image.fromarray(np.dstack([q8(srgb(A)), q8(al)]), 'RGBA'), 'felt', 78, 88)
+if 'doze' in what: pair(np.clip(load(f'{SRC}/doze/doze_a.exr'), 0, None), np.clip(load(f'{SRC}/doze/doze_s.exr'), 0, None), 'doze', 80, 80, 2., 1.)

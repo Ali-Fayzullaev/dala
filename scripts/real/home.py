@@ -1,5 +1,5 @@
 """Юрта ночью: внутри (панорама от входа с далью) и снаружи (вид с тропы). Свет раздельно: небо, огонь в двух местах.
-blender -b --factory-startup -P scripts/real/home.py -- <in|out> <пиксели> <сэмплы> [проходы: a,f,g,d]"""
+blender -b --factory-startup -P scripts/real/home.py -- <in|out|sill|near|felt> <пиксели> <сэмплы> [проходы: a,f,g,d]"""
 import sys, os; sys.path.insert(0, os.getcwd() + '/scripts/real'); _av = sys.argv[sys.argv.index('--') + 1:]
 sys.argv = sys.argv[:sys.argv.index('--') + 1] + ['64', '8', '2', 'none']; import build as B; from build import *
 MODE, PX, SPP = _av[0], int(_av[1]), int(_av[2]); PASS = _av[3].split(',') if len(_av) > 3 else ['a', 'f', 'g', 'd']
@@ -25,7 +25,7 @@ def rugmap(U, V, w, l, pal, field='rows'):
 def wool(U, V, s=1.): t = tap(felt, (U / .8).ravel(), (V / .8).ravel()).mean(1).reshape(U.shape); return (.72 + .28 * t / t.mean()) * (1 + .5 * (fbm(np.stack([U * 38, V * 38, U * 0 + s], -1).reshape(-1, 3), 3).reshape(U.shape) - .5))
 def rug(cx, cy, w, l, a, pal, field, z, mat, dens=95):
     n_, m_ = int(l * dens), int(w * dens); U, V = np.meshgrid(np.linspace(0, w, m_), np.linspace(0, l, n_)); c, h = rugmap(U, V, w, l, pal, field); x, y = U - w / 2, V - l / 2; X, Y = cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a); d = np.minimum(np.minimum(U, w - U), np.minimum(V, l - V))
-    Z = z + .012 * np.clip(d / .02, 0, 1) + .006 * h + .035 * (fbm(np.stack([X * 1.3, Y * 1.3, X * 0 + z * 40], -1).reshape(-1, 3), 3).reshape(U.shape) - .5) * 1. + .004 * fbm(np.stack([X * 40, Y * 40, X * 0], -1).reshape(-1, 3), 2).reshape(U.shape); inside = np.hypot(X, Y); Z = np.where(inside < .62, -.05, Z); P = np.stack([X, Y, Z], -1); grid(P, np.clip(c * wool(U, V)[..., None], .004, .8), mat)
+    Z = z + .012 * np.clip(d / .02, 0, 1) + .006 * h + .035 * (fbm(np.stack([X * 1.3, Y * 1.3, X * 0 + z * 40], -1).reshape(-1, 3), 3).reshape(U.shape) - .5) * 1. + .004 * fbm(np.stack([X * 40, Y * 40, X * 0], -1).reshape(-1, 3), 2).reshape(U.shape); inside = np.hypot(X, Y); Z = np.where((inside < .62) & (MODE != 'felt'), -.05, Z); P = np.stack([X, Y, Z], -1); grid(P, np.clip(c * wool(U, V)[..., None], .004, .8), mat)
 def hang(a0, a1, z0, z1, pal, field, mat, r=R - .10, sag=.02):
     """Ковёр на стене: лежит по дуге, верх чуть провисает между петлями."""
     w, l = (a1 - a0) * r, z1 - z0; n_, m_ = int(l * 130), int(w * 130); U, V = np.meshgrid(np.linspace(0, w, m_), np.linspace(0, l, n_)); c, h = rugmap(U, V, w, l, pal, field); t = a0 + U / r; k = V / l; zz = z0 + V - sag * k * np.abs(np.sin(U / w * math.pi * 5)); rr = r - .008 * h - .035 * (fbm(np.stack([U * 2.2, V * .5, U * 0 + a0], -1).reshape(-1, 3), 3).reshape(U.shape) - .5) - .02 * (1 - k); grid(np.stack([np.sin(t) * rr, np.cos(t) * rr, zz], -1), np.clip(c * wool(U, V, 2)[..., None], .004, .8), mat)
@@ -71,18 +71,27 @@ def inside():
     for k in range(6): a_ = k / 6 * 2 * math.pi + .3; e0, e1 = C(math.cos(a_) * .36, math.sin(a_) * .36, .06), C(math.cos(a_ + 2.9) * .10, math.sin(a_ + 2.9) * .10, .17 + .03 * k); s_ = np.linspace(0, 1, 40)[:, None]; u_ = np.linspace(0, 2 * math.pi, 20, endpoint=False); ax = (e1 - e0) / np.linalg.norm(e1 - e0); p1 = np.cross(ax, C(0, 0, 1)); p1 /= np.linalg.norm(p1); p2 = np.cross(ax, p1); bark = 1 + .25 * (fbm(np.stack([np.cos(u_)[None] * 2 + k * 3 + 0 * s_, np.sin(u_)[None] * 2 + 0 * s_, s_ * 7 + 0 * u_[None]], -1).reshape(-1, 3), 3).reshape(40, 20) - .5) * 2; P = e0 + (e1 - e0) * s_[..., None] + (np.cos(u_)[None, :, None] * p1 + np.sin(u_)[None, :, None] * p2) * (.036 * bark)[..., None]; ch = np.clip(s_ * 2.2 - .5, 0, 1)[..., None]; grid(P, C(.13, .080, .045) * bark[..., None] * (1 - ch) + C(.012, .010, .009) * ch, dark, True)
     return mat
 sc = scene(SPP); cam = sc.camera
-if MODE == 'in':
+if MODE in ('in', 'sill'):
     B.FC = np.ones(B.FC.shape) * C(.36, .325, .27) * (1 + .7 * (fbm(B.FP.reshape(-1, 3) * 5, 4).reshape(B.FC.shape[:2]) - .5))[..., None]; yurt(.945, 1.75); inside(); ground((.05, .045, .03), -.05); A_, V_ = np.meshgrid(np.linspace(DOOR + .02, 2 * math.pi - DOOR - .02, 400), np.linspace(-.1, .30, 8)); grid(pol(A_, R + .16, V_), np.ones(A_.shape + (3,)) * .25, material('skirt'))
     EYE = (0, -2.42, 1.0); cam.location = EYE; cd = cam.data; cd.type = 'PANO'; cd.panorama_type = 'EQUIRECTANGULAR'; LO, HI, HALF = -52, 78, 80; cd.latitude_min, cd.latitude_max, cd.longitude_min, cd.longitude_max = math.radians(LO), math.radians(HI), math.radians(-HALF), math.radians(HALF); cd.clip_start = .03; sc.render.resolution_x = PX; sc.render.resolution_y = round(PX * (HI - LO) / (2 * HALF)); cam.rotation_euler = (math.pi / 2, 0, 0)
+    if MODE == 'sill':
+        # пол у порога сверху: ковёр до порога, за ним кошма и земля, на которую падает свет очага
+        mt = material('felt', .0); rug(0, -2.62, 1.62, .98, 0, (WINE, GOLD, BLUE, CREAM_), 'rows', .020, mt, 260); rug(.02, -3.72, 1.5, .92, .03, (CREAM_ * .9, RED, INK_, GOLD), 'rows', -.040, mt, 260); rug(0, -1.50, 2.3, 1.5, 0, (CREAM_ * .9, RED, INK_, GOLD), 'rows', .0145, mt, 260)
+        gr = bpy.data.objects['ground']; gr.visible_camera = True; cd.type = 'ORTHO'; X0, X1, Y0, Y1 = -1.9, 1.9, -5.9, -1.1; cam.location = ((X0 + X1) / 2, (Y0 + Y1) / 2, .13); cam.rotation_euler = (0, 0, 0); cd.clip_start = .001; cd.ortho_scale = max(X1 - X0, Y1 - Y0); cd.sensor_fit = 'VERTICAL'; sc.render.resolution_x = PX; sc.render.resolution_y = round(PX * (Y1 - Y0) / (X1 - X0))
+elif MODE == 'felt':
+    rug(0, 0, 2.5, 1.5, 0, (CREAM_ * .9, RED, INK_, GOLD), 'rows', .02, material('felt', .0), 420); o_ = bpy.data.objects[-1]; cd = cam.data; cd.type = 'ORTHO'; cam.location = (0, 0, 2); cam.rotation_euler = (0, 0, 0); cd.ortho_scale = 2.6; cd.sensor_fit = 'HORIZONTAL'; sc.render.resolution_x = PX; sc.render.resolution_y = round(PX * 1.6 / 2.6)
+elif MODE == 'near':
+    yurt(1., 1.75); ground((.10, .085, .05)); card(sc, -1.6, 1.6, -.12, 2.42, 3.15, 1.45, PX, (0, -6.2))
 else:
     yurt(1., 1.75); f = ground((.10, .085, .05)); f.visible_camera = True; f.is_shadow_catcher = True; EYE = (-.9, -9.2, 1.7); card(sc, -4.6, 4.6, -.7, 4.2, 9.2, EYE[2], PX, (EYE[0], EYE[1])); cam.data.lens = 36 * 9.2 / 9.2
 sc.cycles.max_bounces = 7; sc.cycles.diffuse_bounces = 6; bg = sc.world.node_tree.nodes['Background']; sun = bpy.data.objects['sun']; sun.data.energy = 0; bg.inputs[0].default_value = (1, 1, 1, 1); lamps = []
-for k, p in enumerate(FIRE if MODE == 'in' else [(-10.2, -9.0, .8), (-10.0, -8.7, 1.3)]): L = bpy.data.objects.new('f', bpy.data.lights.new('f', 'POINT')); L.data.shadow_soft_size = (.11, .15)[k] if MODE == 'in' else .35; L.location = p; sc.collection.objects.link(L); lamps.append(L)
+for k, p in enumerate(FIRE if MODE in ('in', 'sill') else [(-10.2, -9.0, .8), (-10.0, -8.7, 1.3)]): L = bpy.data.objects.new('f', bpy.data.lights.new('f', 'POINT')); L.data.shadow_soft_size = (.11, .15)[k] if MODE in ('in', 'sill') else .35; L.location = p; sc.collection.objects.link(L); lamps.append(L)
 def go(tag, sky, e): bg.inputs[1].default_value = sky; [setattr(l.data, 'energy', x) for l, x in zip(lamps, e)]; sc.render.filepath = f'{SRC}/out/home_{MODE}_{tag}.exr'; bpy.ops.render.render(write_still=True)
-E_ = 700. if MODE == 'in' else 900.
+E_ = 700. if MODE in ('in', 'sill') else 900.
 if 'a' in PASS: go('a', 1., (0, 0))
 if 'f' in PASS: go('f', 0., (E_, 0))
 if 'g' in PASS: go('g', 0., (0, E_))
+if 'm' in PASS: bpy.data.objects['ground'].visible_camera = False; sc.cycles.samples = 16; go('m', 1., (0, 0))
 if 'd' in PASS:
     for m in bpy.data.materials:
         if m.use_nodes: nt = m.node_tree; em = nt.nodes.new('ShaderNodeEmission'); cn = nt.nodes.new('ShaderNodeCameraData'); out = [x for x in nt.nodes if x.type == 'OUTPUT_MATERIAL'][0]; nt.links.new(cn.outputs['View Distance'], em.inputs['Strength']); nt.links.new(em.outputs[0], out.inputs['Surface'])

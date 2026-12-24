@@ -88,9 +88,20 @@ html[data-live] .loader {
   top: calc(50% + min(43.8svh, 48.6vw) + 0.35rem);
   translate: -50% 0;
   color: #f6e3c4;
-  font-size: 1rem;
-  line-height: 1.2;
+  font-size: 2.75rem;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+/* широкий экран: под кругом тесно, крупная цифра стоит на линии текстов */
+@media (min-aspect-ratio: 1/1) {
+  .loader output {
+    left: var(--edge);
+    top: auto;
+    bottom: calc(var(--edge) * 0.8);
+    translate: none;
+    font-size: clamp(3rem, 13svh, 8rem);
+  }
 }
 
 /* пока летим сквозь шанырак, поверх кадра ничего нет */
@@ -325,6 +336,24 @@ footer {
   font-style: normal;
   font-size: 1.3125rem;
   color: #ffd39b;
+}
+
+/* широкий экран: цены строкой у нижней кромки, вода над ними свободна для табуна */
+@media (min-aspect-ratio: 1/1) {
+  .stay {
+    width: auto;
+    right: 0;
+    padding-right: var(--edge);
+  }
+
+  .stay h2 {
+    margin-bottom: clamp(0.9rem, 3svh, 1.8rem);
+  }
+
+  .stay ul {
+    grid-template-columns: repeat(3, max-content);
+    column-gap: clamp(1.8rem, 6.5vw, 7rem);
+  }
 }
 
 .stay a:hover strong,

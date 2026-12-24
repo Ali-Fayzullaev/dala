@@ -3,6 +3,25 @@ export const FIRE = { x: 18.2, z: -473.8 }
 /** Юрта, в которую входит камера, и куда смотрит её дверь: радианы, 0 к зрителю. */
 export const HOME = { x: 29, z: -482, turn: -0.62 }
 
+/** Тропа от берега к двери и отворот к костру: точки x, z. */
+export const TRAIL = [[19.4, -468], [21.4, -472.2], [24.1, -475.6], [27.2, -479.6]] as const
+export const TURNOFF = [[21.2, -471.8], [19.4, -473.4]] as const
+/** Кошма у огня: середина, поворот. */
+export const FELT = { x: 20.35, z: -475.5, turn: 0.5 }
+/** Спящая лошадь. */
+export const DOZE = { x: 20.6, z: -479.4 }
+const seg = (x: number, z: number, a: readonly [number, number], b: readonly [number, number]) => {
+  const [u, v] = [b[0] - a[0], b[1] - a[1]]
+  const t = Math.min(1, Math.max(0, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v)))
+  return Math.hypot(x - a[0] - u * t, z - a[1] - v * t)
+}
+/** Сколько метров до тропы. */
+export const trailAt = (x: number, z: number) => Math.min(seg(x, z, TRAIL[0], TRAIL[1]), seg(x, z, TRAIL[1], TRAIL[2]), seg(x, z, TRAIL[2], TRAIL[3]), seg(x, z, TURNOFF[0], TURNOFF[1]))
+const v2 = (p: readonly [number, number]) => `vec2(${p[0].toFixed(2)}, ${p[1].toFixed(2)})`
+export const TRAIL_GLSL = /* glsl */ `
+float seg(vec2 p, vec2 a, vec2 b){ vec2 u = b - a; return distance(p, a + u*clamp(dot(p - a, u)/dot(u, u), 0., 1.)); }
+float trail(vec2 p){ return min(min(seg(p, ${v2(TRAIL[0])}, ${v2(TRAIL[1])}), seg(p, ${v2(TRAIL[1])}, ${v2(TRAIL[2])})), min(seg(p, ${v2(TRAIL[2])}, ${v2(TRAIL[3])}), seg(p, ${v2(TURNOFF[0])}, ${v2(TURNOFF[1])}))); }`
+
 /** Озеро лежит на высоте 0. Низкая коса с лагерем за водой и камыш у ног зрителя. */
 export const SPIT = { x: 34, z: -487 }
 const g = (a: number) => Math.exp(-a * a)

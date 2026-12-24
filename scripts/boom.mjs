@@ -11,6 +11,7 @@ const page = await browser.newPage({ viewport: { width, height }, isMobile: mobi
 const log = []
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && log.push(m.text().slice(0, 600)))
 page.on('pageerror', (e) => log.push(e.message))
+import('node:fs').then((f) => f.mkdirSync(out.replace(/[^/\\]*$/, '') || '.', { recursive: true }))
 const cdp = await page.context().newCDPSession(page)
 const slow = Number(opt('--slow', '6000'))
 await cdp.send('Network.enable')

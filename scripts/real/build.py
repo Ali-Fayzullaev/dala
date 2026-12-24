@@ -11,15 +11,19 @@ OCHRE, PALE, DARK = np.array([.34, .105, .040]), np.array([.40, .25, .13]), np.a
 rng = np.random.default_rng(5); tone = rng.uniform(.75, 1.25, 400); DOOR = .165  # половина проёма, радианы
 def profile(q): return R * (1 - .80 * q ** 1.12), WALL + RISE * (1 - (1 - q) ** 1.42)
 # войлок считается один раз, по кадрам открывается часть граней
-n, m = 420, 1200; W = .44; th = np.linspace(0, 2 * math.pi, m, endpoint=False); s = np.linspace(0, 1, n); T, S = np.meshgrid(th, s)
+# FINE: крупный план у двери, только передний сектор, но шаг сетки 3 мм вместо 16
+FINE = bool(os.environ.get('FINE')); n, m = (1500, 1400) if FINE else (420, 1200); W = .44; th = np.linspace(-.66, .66, m) if FINE else np.linspace(0, 2 * math.pi, m, endpoint=False); s = np.linspace(0, 1, n); T, S = np.meshgrid(th, s)
 def cover():
     q = np.clip((S - W) / (1 - W), 0, 1); wl = np.clip(S / W, 0, 1); pr, pz = profile(q); rad = np.where(S < W, R * (1 + .02 * np.sin(wl * math.pi)), pr); z = np.where(S < W, WALL * wl, pz); roof = np.clip((S - W + .02) / .04, 0, 1); F = pol(T, rad, z).reshape(-1, 3) + SEED * 7.3; ring = lambda k, kz=.0: fbm(np.stack([np.sin(T) * k, np.cos(T) * k, z * kz + SEED], -1).reshape(-1, 3), 3).reshape(n, m)
     lat = np.abs(np.sin(T * 28 + z * 5.5)) ** 14 + np.abs(np.sin(T * 28 - z * 5.5)) ** 14; ribs = np.abs(np.cos(T * 28)) ** 10; n1 = fbm(F * [1.1, 1.1, .55], 3).reshape(n, m); folds, fine = ring(9, .55), ring(26, 1.6)
     d = .045 + (1 - roof) * (.08 * (folds - .5) + .05 * (fine - .5) + .008 * lat) + roof * (.018 * ribs * (1 - q) + .09 * (n1 - .5) + .03 * (fine - .5))
+    if FINE: d += .006 * (fbm(F * 60, 3).reshape(n, m) - .5) + .004 * (fbm(F * [140, 140, 200], 2).reshape(n, m) - .5)
     for k, r in enumerate((.42, .86, 1.24)): d -= (1 - roof) * .045 * np.exp(-((z - r - .02 * np.sin(T * 5 + k)) / .055) ** 2)
     eave = W - .055 + .010 * np.sin(T * 5 + SEED) + .006 * np.sin(T * 13); over = 1 / (1 + np.exp(-(S - eave) / .0025)); d += .035 * over * (1 - roof * .6); d += .05 * np.exp(-z / .16) * (fine - .35) * 2
     P = pol(T, rad + d, z + .35 * d * roof); P[..., 2] = np.where(S < .004, -.06, P[..., 2])
     base = np.array([.54, .50, .43]); wool = (fbm(F * 16, 4) - .5).reshape(n, m) * .9 + (fbm(F * [3, 3, 5] + 9, 3) - .5).reshape(n, m) * .7; tx = tap(felt, (T * R / .9).ravel(), (z / .9 + S * .6).ravel()).mean(1).reshape(n, m); c = base * ((.78 + .22 * tx / tx.mean()) * (1 + .55 * wool))[..., None]
+    
+    if FINE: c = c * (1 + .35 * (fbm(F * [70, 70, 110], 3).reshape(n, m) - .5))[..., None]
     stain = np.clip(fbm(F * .9 + 3).reshape(n, m) * 1.9 - .8, 0, 1); c = c * (1 - .28 * stain[..., None] * np.array([.8, 1, 1.25])); dirt = np.clip(1.1 - z / (.16 + .25 * ring(6)), 0, 1)[..., None]; c = c * (1 - .7 * dirt) + np.array([.12, .09, .055]) * .7 * dirt
     # аппликация: полоса рогов по краю крыши и тканая лента под ней
     def band(v, rep, ground, fig): o = tap(ORN, T.ravel() * rep / (2 * math.pi), np.clip(v, 0, .999).ravel()).reshape(n, m, 2); inside = ((v > 0) & (v < 1))[..., None]; k = ground * (.8 + .2 * tx / tx.mean())[..., None]; k = k * (1 - o[..., :1]) + fig * (.8 + .2 * tx / tx.mean())[..., None] * o[..., :1]; k = k * (1 - .75 * o[..., 1:]) + CREAM * .75 * o[..., 1:]; return inside, k, o[..., 0]
@@ -30,9 +34,12 @@ FP, FC, FZ, FQ = cover()
 def faces(P, col, keep, mat, name):
     """Сетка только из видимых граней, по кругу замкнута."""
     a = np.arange(n - 1)[:, None] * m; j = np.arange(m)[None]; F = np.stack([a + j, a + (j + 1) % m, a + m + (j + 1) % m, a + m + j], -1).reshape(-1, 4); k = keep.ravel(); F = F[k[F].all(1)].astype(np.int32)
+    if FINE: F = F[np.abs(F[:, 0] % m - F[:, 1] % m) < 2]
     if not len(F): return
     u, inv = np.unique(F, return_inverse=True); F = inv.reshape(-1, 4).astype(np.int32); me = bpy.data.meshes.new(name); me.vertices.add(len(u)); me.vertices.foreach_set('co', P.reshape(-1, 3)[u].astype(np.float32).ravel()); me.loops.add(F.size); me.loops.foreach_set('vertex_index', F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, 4, dtype=np.int32)); me.polygons.foreach_set('loop_total', np.full(len(F), 4, np.int32)); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); paint(me, col.reshape(-1, 3)[u]); me.update(); me.materials.append(mat)
-    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); x = o.modifiers.new('t', 'SOLIDIFY'); x.thickness = .02; x.offset = -1
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); 
+    if FINE: return
+    x = o.modifiers.new('t', 'SOLIDIFY'); x.thickness = .02; x.offset = -1
 def tube(A, B, r, col, mat, w=48, uv=0., lay=.0):
     """Рулон или жердь из фактуры, концы закрыты спиралью цвета."""
     A, B = np.array(A, float), np.array(B, float); ax = (B - A) / np.linalg.norm(B - A); u = np.cross(ax, [0, 0, 1.]); u = u if np.linalg.norm(u) > .1 else np.cross(ax, [1., 0, 0]); u /= np.linalg.norm(u); v = np.cross(ax, u); h = 60; tt = np.linspace(0, 1, h); a = np.linspace(0, 2 * math.pi, w, endpoint=False); X, Y = np.meshgrid(a, tt); rr = r * (1 + .10 * (fbm(np.stack([np.sin(X) * 2, np.cos(X) * 2, Y * 5 + uv], -1).reshape(-1, 3)).reshape(h, w) - .5) * 2)
@@ -95,7 +102,7 @@ def yurt(t, ajar=0.):
     # дверь и рама стоят с самого начала
     ux, uy, up_ = np.array([math.cos(TURN), math.sin(TURN), 0]), np.array([math.sin(TURN), -math.cos(TURN), 0]), np.array([0, 0, 1.])
     def plank(cx, w_, z0, z1, off, depth, tn, uvx, orn=0, hinge=None):
-        a, b = 40, 120; X, Y = np.meshgrid(np.linspace(-w_ / 2, w_ / 2, a), np.linspace(z0, z1, b)); h = tap(woodd, (X.ravel() + uvx) / 1.1, Y.ravel() / 1.1)[:, 0].reshape(b, a); edge = np.minimum(1, np.minimum(np.arange(a), np.arange(a)[::-1]) / 2.)[None]; O = off + depth * edge + .012 * (h - .5); col = tap(wood, (X.ravel() + uvx) / 1.1, Y.ravel() / 1.1).reshape(b, a, 3) * tn
+        a, b = (220, 760) if FINE else (40, 120); X, Y = np.meshgrid(np.linspace(-w_ / 2, w_ / 2, a), np.linspace(z0, z1, b)); h = tap(woodd, (X.ravel() + uvx) / 1.1, Y.ravel() / 1.1)[:, 0].reshape(b, a); edge = np.minimum(1, np.minimum(np.arange(a), np.arange(a)[::-1]) / 2.)[None]; O = off + depth * edge + .012 * (h - .5); col = tap(wood, (X.ravel() + uvx) / 1.1, Y.ravel() / 1.1).reshape(b, a, 3) * tn
         if orn: o = tap(ORN, (X / w_ + .5).ravel(), (Y / w_).ravel() + .1)[:, 0].reshape(b, a) * (np.abs(X) < w_ * .42); O = O - .010 * o; col = col * (1 - .45 * o[..., None])
         XX = X + cx
         if hinge is not None: r_ = (XX - hinge) * math.copysign(1, hinge); XX, O = hinge + math.copysign(1, hinge) * r_ * math.cos(ajar), O - r_ * math.sin(ajar)

@@ -18,7 +18,7 @@ import { WingEffect } from './wing'
 export type Director = Awaited<ReturnType<typeof createDirector>>
 /** Где рассвет уходит в траву: середина перехода и его полуширина. */
 export const DAWN_END = 0.15
-const HALF = 0.017
+const HALF = 0.0095
 const RAD = Math.PI / 180
 /** Крыло закрыло кадр: утро сменяется днём. */
 export const NOON = 0.279
